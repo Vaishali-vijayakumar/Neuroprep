@@ -12,6 +12,7 @@
 
 import { FaceStressModel } from './FaceStressModel';
 import { PhoneDetector }   from './PhoneDetector';
+import { EyeGazeMonitor }  from './EyeGazeMonitor';
 
 export class FaceEngine {
   constructor(videoEl, canvasEl, { onTelemetry } = {}) {
@@ -25,6 +26,21 @@ export class FaceEngine {
 
     // Phone / distraction detector
     this.phoneDetector = new PhoneDetector();
+
+    // 2D Iris & Head-Pose Off-Screen Gaze Monitor
+    this.eyeGazeMonitor = new EyeGazeMonitor();
+    this._lastGazeResult = {
+      gazeDirection: 'center',
+      gazeX: 0.5,
+      gazeY: 0.48,
+      isOffCenterNow: false,
+      isLookingAwayFromScreen: false,
+      gazeAwaySeconds: 0,
+      gazeViolations: 0,
+      gazeIncidentLogs: [],
+      isScreenReadingScan: false,
+      isGazeCalibrated: false,
+    };
 
     // MediaPipe FaceMesh (loaded async — app works without it)
     this.faceMesh     = null;
@@ -157,8 +173,16 @@ export class FaceEngine {
         headPose:             this._lastHeadPose,
         isLookingDown:        this._isLookingDown,
         isLookingSideward:    this._isLookingSideward,
-        awaySeconds:          phoneRes.awaySeconds || phoneRes.downwardSeconds || 0,
-        awayDirection:        phoneRes.awayDirection || 'forward',
+        awaySeconds:          Math.max(phoneRes.awaySeconds || phoneRes.downwardSeconds || 0, this._lastGazeResult.gazeAwaySeconds || 0),
+        awayDirection:        this._lastGazeResult.gazeDirection !== 'center' ? this._lastGazeResult.gazeDirection : (phoneRes.awayDirection || 'forward'),
+        gazeDirection:        this._lastGazeResult.gazeDirection,
+        gazeX:                this._lastGazeResult.gazeX,
+        gazeY:                this._lastGazeResult.gazeY,
+        isLookingAwayFromScreen: this._lastGazeResult.isLookingAwayFromScreen,
+        gazeAwaySeconds:      this._lastGazeResult.gazeAwaySeconds,
+        gazeViolations:       this._lastGazeResult.gazeViolations,
+        gazeIncidentLogs:     this._lastGazeResult.gazeIncidentLogs,
+        isGazeCalibrated:     this._lastGazeResult.isGazeCalibrated,
         eyeContact:           this._lastEyeContact,
         stressScore:          this.lastStress,
         fearScore:            this.lastFear,
@@ -175,10 +199,10 @@ export class FaceEngine {
         actionUnits:          out?.actionUnits            || {},
         baselineCalibration:  baselineCal,
         rppgReady:            true,
-        // Phone
+        // Phone & Screen Scanning
         phoneReadingDetected: phoneRes.phoneDetected      || false,
         phoneObjectVisible:   phoneRes.phoneObjectVisible || false,
-        isScreenScanning:     phoneRes.isScreenScanning   || false,
+        isScreenScanning:     phoneRes.isScreenScanning   || this._lastGazeResult.isScreenReadingScan || false,
         downwardSeconds:      phoneRes.downwardSeconds    || 0,
         isDownwardReading:    phoneRes.isDownwardReading  || false,
         isDownwardOver40s:    phoneRes.isDownwardProlonged || false,
@@ -369,12 +393,16 @@ export class FaceEngine {
     else if (dy > 0.11 || vertRatio > 0.62 || isGazeDown)    headPose = 'down';
     else if (dy < -0.13 || vertRatio < 0.28)                  headPose = 'up';
 
-    this._isLookingDown     = headPose === 'down' || isGazeDown;
-    this._isLookingSideward = headPose === 'left' || headPose === 'right';
+    // 2D Iris + Head-Pose Gaze Monitor (catches off-screen eye movement even when head is still)
+    const gazeRes = this.eyeGazeMonitor.process(lm, headPose, eyeOpen);
+    this._lastGazeResult = gazeRes;
+
+    this._isLookingDown     = headPose === 'down' || gazeRes.gazeDirection === 'down';
+    this._isLookingSideward = headPose === 'left' || headPose === 'right' || gazeRes.gazeDirection === 'left' || gazeRes.gazeDirection === 'right';
     this._lastHeadPose      = headPose;
 
     // ── Eye contact rolling window ─────────────────────────────────────────
-    this._gazeWindow.push(headPose === 'forward' && !this._isLookingDown ? 1 : 0);
+    this._gazeWindow.push(headPose === 'forward' && !gazeRes.isOffCenterNow ? 1 : 0);
     if (this._gazeWindow.length > 60) this._gazeWindow.shift();
     this._lastEyeContact = Math.round(
       (this._gazeWindow.reduce((a, b) => a + b, 0) / this._gazeWindow.length) * 100

@@ -194,11 +194,26 @@ def find_ai_recommended_book(query: str) -> Dict[str, Any]:
     """
     clean_q = (query or "").strip().lower()
 
-    # 1. Search golden catalog
+    # 1. Search golden catalog (keyword match, then semantic Qdrant lookup)
+    matched_item = None
     for item in GOLDEN_BOOKS_CATALOG:
         for kw in item["keywords"]:
             if kw in clean_q or clean_q in kw:
-                return {
+                matched_item = item
+                break
+        if matched_item:
+            break
+
+    if matched_item is None and clean_q:
+        try:
+            from app.knowledge.resource_index import resource_index
+            matched_item = resource_index.semantic_book_lookup(clean_q, GOLDEN_BOOKS_CATALOG)
+        except Exception:
+            matched_item = None
+
+    if matched_item is not None:
+        item = matched_item
+        return {
                     "book_title": item["book_title"],
                     "title": item["book_title"],
                     "author": item["author"],
@@ -404,3 +419,110 @@ class PdfPreparationEngine:
 def search_pdf_rag(query: str, top_k: int = 6) -> Dict[str, Any]:
     """Entrypoint function for router & client search."""
     return PdfPreparationEngine.search(query, top_k=top_k)
+
+
+def _chunk_text_with_pages(pages: List[tuple], chunk_size: int = 900, overlap: int = 150) -> List[Dict[str, Any]]:
+    """Splits (page_num, text) pairs into overlapping chunks with page metadata."""
+    chunks: List[Dict[str, Any]] = []
+    for page_num, page_text in pages:
+        clean = re.sub(r"\s+", " ", (page_text or "")).strip()
+        if len(clean) < 40:
+            continue
+        start = 0
+        while start < len(clean):
+            end = min(start + chunk_size, len(clean))
+            excerpt = clean[start:end].strip()
+            if len(excerpt) >= 40:
+                chunks.append({
+                    "id": f"p{page_num}_c{len(chunks)}",
+                    "page": page_num,
+                    "title": f"Page {page_num}",
+                    "text": excerpt,
+                })
+            if end == len(clean):
+                break
+            start = max(end - overlap, start + 1)
+    return chunks
+
+
+def query_pdf_content(pdf_url: str, query: str, top_k: int = 4) -> Dict[str, Any]:
+    """
+    True Content RAG over a PDF URL using PyMuPDF (fitz) + BGE/BM25 hybrid reranking.
+    Downloads up to 15MB, extracts page text, chunks it, and returns top relevant passages.
+    """
+    start_time = time.time()
+    clean_url = (pdf_url or "").strip()
+    clean_query = (query or "").strip()
+    if not clean_url.startswith("http") or not clean_query:
+        return {"success": False, "error": "Valid pdf_url and query are required.", "passages": []}
+
+    try:
+        import fitz  # pymupdf
+        from app.knowledge.rag_utils import compute_embedding, bm25_scores, hybrid_rerank
+        from app.knowledge.resource_index import resource_index
+        import numpy as np
+
+        cached = resource_index.search_cached_chunks(clean_query, "pdf_chunk", clean_url, top_k=top_k)
+        if cached:
+            return {
+                "success": True,
+                "pdf_url": clean_url,
+                "query": clean_query,
+                "cached_in_qdrant": True,
+                "latency_seconds": round(time.time() - start_time, 2),
+                "passages": cached,
+            }
+
+        headers = {"User-Agent": "NeuroPrep/1.0 (academic)"}
+        with httpx.Client(timeout=10.0, follow_redirects=True, headers=headers) as client:
+            resp = client.get(clean_url)
+            if resp.status_code != 200:
+                return {"success": False, "error": f"HTTP {resp.status_code} fetching PDF", "passages": []}
+            pdf_bytes = resp.content[:15 * 1024 * 1024]
+
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        max_pages = min(len(doc), 40)
+        pages = [(i + 1, doc[i].get_text("text")) for i in range(max_pages)]
+        doc.close()
+
+        chunks = _chunk_text_with_pages(pages)
+        if not chunks:
+            return {"success": False, "error": "No extractable text found in PDF.", "passages": []}
+
+        # Pre-filter top 16 via BM25 or dense similarity
+        q_vec = compute_embedding(clean_query)
+        if q_vec is not None and len(chunks) <= 120:
+            q_arr = np.array(q_vec, dtype=np.float32)
+            scored = []
+            for c in chunks:
+                c_vec = compute_embedding(c["text"])
+                sim = float(np.dot(q_arr, np.array(c_vec, dtype=np.float32))) if c_vec is not None else 0.0
+                scored.append((sim, c))
+            scored.sort(key=lambda x: x[0], reverse=True)
+            candidates = [c for _, c in scored[:max(top_k * 3, 10)]]
+        else:
+            docs = [c["text"] for c in chunks]
+            scores = bm25_scores(clean_query, docs)
+            idx_order = sorted(range(len(chunks)), key=lambda i: scores[i], reverse=True)
+            candidates = [chunks[i] for i in idx_order[:max(top_k * 3, 10)]]
+
+        top_passages = hybrid_rerank(
+            query=clean_query,
+            candidates=candidates,
+            top_k=top_k,
+            text_fn=lambda c: c["text"],
+            id_fn=lambda c: c["id"],
+        )
+        resource_index.upsert_chunks("pdf_chunk", clean_url, chunks)
+
+        return {
+            "success": True,
+            "pdf_url": clean_url,
+            "query": clean_query,
+            "pages_indexed": max_pages,
+            "chunks_indexed": len(chunks),
+            "latency_seconds": round(time.time() - start_time, 2),
+            "passages": top_passages,
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e), "passages": []}

@@ -348,6 +348,50 @@ TRACK_SYLLABI: dict[str, dict[str, dict[str, list[str]]]] = {
         }
     },
 
+    "gd": {
+        "Group Discussion": {
+            "Topic Framing": ["structured opening stance", "stakeholder perspective analysis",
+                              "data-backed argumentation"],
+            "Collaboration": ["active listening & building on points", "handling disagreement diplomatically",
+                              "summarizing & consensus building"]
+        }
+    },
+
+    "communication": {
+        "Communication": {
+            "Clarity & Structure": ["concise executive summary", "simplifying technical jargon",
+                                    "structured storytelling"],
+            "Persuasion": ["handling objections calmly", "active listening & paraphrasing",
+                           "cross-team alignment"]
+        }
+    },
+
+    "qa": {
+        "QA & Testing": {
+            "Strategy": ["test pyramid (unit/integration/E2E)", "boundary value & equivalence partitioning",
+                         "regression & smoke testing"],
+            "Automation & API": ["Selenium/Playwright Page Object Model", "REST API contract & status validation",
+                                 "flaky test root-cause & CI/CD gating"],
+            "Performance": ["JMeter/k6 load vs stress testing", "bottleneck & latency profiling"]
+        }
+    },
+
+    "resume": {
+        "Resume Deep-Dive": {
+            "Impact & Metrics": ["quantified project impact (XYZ)", "trade-offs in listed tech stack",
+                                 "ownership & debugging war stories"],
+            "Verification": ["architecture of top listed project", "internship/hackathon contribution"]
+        }
+    },
+
+    "aptitude": {
+        "Quantitative & Logical": {
+            "Quant": ["probability & combinatorics", "time-speed-distance & work",
+                      "percentages, ratios & profit-loss"],
+            "Logical": ["syllogisms & deductive puzzles", "data interpretation & pattern series"]
+        }
+    },
+
     "default": {
         "General": {
             "Self": ["professional background", "key strengths", "career motivation"],
@@ -379,7 +423,13 @@ class QuestionBlueprintEngine:
 
     def __init__(self, track: str):
         self.track   = track
-        self.syllabus = TRACK_SYLLABI.get(track, TRACK_SYLLABI["default"])
+        # Normalize track aliases so every frontend trackId maps cleanly
+        norm_track = {
+            "group_discussion": "gd",
+            "cybersec": "cybersecurity",
+            "custom": "tech",
+        }.get(track, track)
+        self.syllabus = TRACK_SYLLABI.get(norm_track, TRACK_SYLLABI["default"])
 
     def select(
         self,

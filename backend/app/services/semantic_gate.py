@@ -21,24 +21,13 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-# ── Lazy-loaded embedding model ────────────────────────────────────────────────
-_encoder = None
-_ENCODER_AVAILABLE = False
+# ── Shared embedding model (BAAI/bge-small-en-v1.5 via rag_utils) ────────────
+from app.knowledge.rag_utils import get_embedding_model as _shared_get_embedding_model
+
 
 def _get_encoder():
-    global _encoder, _ENCODER_AVAILABLE
-    if _encoder is not None:
-        return _encoder
-    try:
-        from sentence_transformers import SentenceTransformer
-        _encoder = SentenceTransformer("all-MiniLM-L6-v2")
-        _ENCODER_AVAILABLE = True
-        logger.info("[SemanticGate] ✓ all-MiniLM-L6-v2 loaded")
-    except Exception as e:
-        logger.warning(f"[SemanticGate] Embedding model unavailable: {e}. Falling back to string-only gate.")
-        _encoder = None
-        _ENCODER_AVAILABLE = False
-    return _encoder
+    model = _shared_get_embedding_model()
+    return model if model else None
 
 
 # ── Utility helpers ────────────────────────────────────────────────────────────

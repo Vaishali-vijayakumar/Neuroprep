@@ -16,57 +16,22 @@ import numpy as np
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, VectorParams, PointStruct
+from qdrant_client.models import Distance, VectorParams, PointStruct, PayloadSchemaType
 from app.knowledge.curated_chunks import CURATED_KNOWLEDGE_CHUNKS
+from app.knowledge.rag_utils import (
+    EMBEDDING_DIM,
+    EMBEDDING_MODEL_NAME,
+    get_embedding_model,
+    compute_embedding,
+    get_qdrant_client,
+)
 
 COLLECTION_NAME = "pivot_recovery_rag_v2"
-EMBEDDING_DIM = 384
-EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL_NAME", "BAAI/bge-small-en-v1.5")
 
-_embedder = None
 
-def get_embedding_model():
-    global _embedder
-    if _embedder is None:
-        try:
-            from sentence_transformers import SentenceTransformer
-            _embedder = SentenceTransformer(EMBEDDING_MODEL_NAME)
-            print(f"[Pivot Ingest] [OK] Loaded SentenceTransformer '{EMBEDDING_MODEL_NAME}'")
-        except Exception as e:
-            print(f"[Pivot Ingest] SentenceTransformer load note: {e}")
-            _embedder = "fallback"
-    return _embedder
+def compute_chunk_embedding(text: str) -> Optional[List[float]]:
+    return compute_embedding(text)
 
-def compute_chunk_embedding(text: str) -> List[float]:
-    model = get_embedding_model()
-    if model != "fallback" and hasattr(model, "encode"):
-        try:
-            vec = model.encode(text, normalize_embeddings=True)
-            return vec.tolist()
-        except Exception as e:
-            print(f"[Pivot Ingest] Encode error: {e}")
-
-    # Deterministic, normalized pseudo-embedding fallback if torch/transformers unavailable
-    np.random.seed(abs(hash(text)) % (2**32))
-    raw = np.random.randn(EMBEDDING_DIM)
-    norm = raw / np.linalg.norm(raw)
-    return norm.tolist()
-
-def get_qdrant_client() -> QdrantClient:
-    qdrant_url = os.getenv("QDRANT_URL", "").strip()
-    qdrant_api_key = os.getenv("QDRANT_API_KEY", "").strip() or None
-
-    if qdrant_url and qdrant_url.startswith("http"):
-        try:
-            client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
-            print(f"[Pivot Ingest] Connected to remote Qdrant at {qdrant_url}")
-            return client
-        except Exception as e:
-            print(f"[Pivot Ingest] Remote Qdrant connection failed ({e}), using in-memory")
-
-    client = QdrantClient(":memory:")
-    print("[Pivot Ingest] [OK] In-memory Qdrant client initialized")
-    return client
 
 def ingest_knowledge_base(client: Optional[QdrantClient] = None) -> QdrantClient:
     """Ingests all curated chunks into Qdrant collection."""
@@ -80,12 +45,31 @@ def ingest_knowledge_base(client: Optional[QdrantClient] = None) -> QdrantClient
             collection_name=COLLECTION_NAME,
             vectors_config=VectorParams(size=EMBEDDING_DIM, distance=Distance.COSINE)
         )
-        print(f"[Pivot Ingest] Created Qdrant collection '{COLLECTION_NAME}'")
+        for field in ("category", "support_type"):
+            try:
+                client.create_payload_index(
+                    collection_name=COLLECTION_NAME,
+                    field_name=field,
+                    field_schema=PayloadSchemaType.KEYWORD,
+                )
+            except Exception:
+                pass
+        print(f"[Pivot Ingest] Created Qdrant collection '{COLLECTION_NAME}' with payload indexes")
+
+    # Skip re-embedding if persistent collection already has all curated chunks
+    try:
+        if client.count(COLLECTION_NAME).count >= len(CURATED_KNOWLEDGE_CHUNKS):
+            return client
+    except Exception:
+        pass
 
     points = []
     for idx, chunk in enumerate(CURATED_KNOWLEDGE_CHUNKS):
         full_text = f"{chunk['title']}. {chunk['text']}"
         vector = compute_chunk_embedding(full_text)
+        if vector is None:
+            print("[Pivot Ingest] Embedder unavailable; skipping Qdrant vector upsert (BM25 fallback active)")
+            return client
 
         point = PointStruct(
             id=idx + 1,

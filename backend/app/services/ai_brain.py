@@ -44,6 +44,81 @@ MODEL_FAILOVER   = os.getenv("MODEL_FAILOVER",   "gemini-2.0-flash-lite")      #
 # Legacy single-model constant kept for any imports outside this file
 MODEL_NAME = MODEL_GREETING
 
+
+def select_models_for_config(config: dict | None) -> dict:
+    """
+    Config-aware dynamic model router for Question Generation & Solution Evaluation.
+    Uses trackId, difficulty, experience, persona, and prompt context size to pick
+    the optimal (provider, model) pair with automatic cross-provider failover.
+    """
+    cfg = config or {}
+    track = str(cfg.get("trackId") or "hr").lower().strip()
+    if track == "cybersecurity":
+        track = "cybersec"
+    elif track == "group_discussion":
+        track = "gd"
+    elif track == "coding":
+        track = "dsa"
+
+    difficulty = str(cfg.get("difficulty") or "Medium").lower()
+    experience = str(cfg.get("experience") or "").lower()
+    persona = str(cfg.get("persona") or "professional").lower()
+
+    context_chars = sum(
+        len(str(cfg.get(k) or ""))
+        for k in ("resume", "jobDescription", "techProjects", "aboutUser")
+    )
+    is_hard_or_senior = (
+        "hard" in difficulty
+        or any(w in experience for w in ("senior", "lead", "staff", "principal", "5+", "3-5"))
+        or persona in ("strict", "stress")
+    )
+    is_easy_fresher = (
+        "easy" in difficulty
+        or any(w in experience for w in ("fresher", "intern", "0-1", "student"))
+    )
+
+    # 1. Question Generation Model
+    if (context_chars > 1500 or (track == "custom" and cfg.get("jobDescription"))) and _GEMINI_AVAILABLE:
+        q_route = ("gemini", "gemini-2.5-flash")
+        q_reason = "long-context config (resume/JD/projects)"
+    elif track in ("dsa", "system_design"):
+        q_route = ("groq", "llama-3.3-70b-versatile") if _GROQ_AVAILABLE else ("gemini", "gemini-2.5-flash")
+        q_reason = f"{track} reasoning depth"
+    elif track in ("tech", "ai_ml", "devops", "cloud", "cybersec", "qa"):
+        if is_hard_or_senior:
+            q_route = ("groq", "llama-3.3-70b-versatile") if _GROQ_AVAILABLE else ("gemini", "gemini-2.5-flash")
+            q_reason = f"{track} senior/strict depth"
+        else:
+            q_route = ("groq", MODEL_QUESTION) if _GROQ_AVAILABLE else ("gemini", MODEL_FAILOVER)
+            q_reason = f"{track} low-latency conversational flow"
+    else:
+        # hr, behavioral, communication, gd, default
+        if persona == "stress" or (is_hard_or_senior and not is_easy_fresher):
+            q_route = ("groq", "llama-3.3-70b-versatile") if _GROQ_AVAILABLE else ("gemini", "gemini-2.5-flash-lite")
+            q_reason = f"{track} nuanced/stress persona"
+        else:
+            q_route = ("groq", MODEL_QUESTION) if _GROQ_AVAILABLE else ("gemini", MODEL_FAILOVER)
+            q_reason = f"{track} sub-300ms voice turn-taking"
+
+    # 2. Solution Evaluation Model
+    if track in ("hr", "behavioral", "communication", "gd") and _GEMINI_AVAILABLE:
+        e_route = ("gemini", "gemini-2.5-flash")
+        e_reason = f"{track} STAR/JD nuance evaluation"
+    elif _GROQ_AVAILABLE:
+        e_route = ("groq", MODEL_EVALUATE)  # openai/gpt-oss-120b
+        e_reason = f"{track} 120B rubric evaluation"
+    else:
+        e_route = ("gemini", "gemini-2.5-flash" if is_hard_or_senior else MODEL_FAILOVER)
+        e_reason = f"{track} Gemini evaluation failover"
+
+    return {
+        "track": track,
+        "question": q_route,
+        "evaluate": e_route,
+        "reason": f"Q={q_route[1]} ({q_reason}); E={e_route[1]} ({e_reason})",
+    }
+
 # ── Provider base URLs ─────────────────────────────────────────────────────────
 _GROQ_BASE        = "https://api.groq.com/openai/v1"
 _OPENROUTER_BASE  = "https://openrouter.ai/api/v1"
@@ -511,6 +586,61 @@ TRACK_PROFILES = {
         ),
         "evaluation_metrics": ["Company Cultural Fit", "Role-Specific Skills", "Problem Solving"]
     },
+    "gd": {
+        "persona_name": "Group Discussion Moderator (ARIA)",
+        "system_instruction": (
+            "You are Aria, moderating a structured Group Discussion round.\n"
+            "Evaluate clarity of stance, data-backed reasoning, respectful rebuttal, and consensus building."
+        ),
+        "evaluation_metrics": ["Structured Argumentation", "Active Listening", "Persuasion & Diplomacy", "Consensus Building"]
+    },
+    "group_discussion": {
+        "persona_name": "Group Discussion Moderator (ARIA)",
+        "system_instruction": (
+            "You are Aria, moderating a structured Group Discussion round.\n"
+            "Evaluate clarity of stance, data-backed reasoning, respectful rebuttal, and consensus building."
+        ),
+        "evaluation_metrics": ["Structured Argumentation", "Active Listening", "Persuasion & Diplomacy", "Consensus Building"]
+    },
+    "communication": {
+        "persona_name": "Executive Communication Coach (CLAIRE)",
+        "system_instruction": (
+            "You are Claire, evaluating clarity, conciseness, active listening, and stakeholder communication.\n"
+            "Probe how the candidate explains complex ideas simply and handles objections calmly."
+        ),
+        "evaluation_metrics": ["Clarity & Brevity", "Audience Adaptation", "Active Listening", "Persuasive Structure"]
+    },
+    "qa": {
+        "persona_name": "Staff QA & SDET Lead (DEVON)",
+        "system_instruction": (
+            "You are Devon, a Staff SDET evaluating test strategy, automation frameworks, API testing, and CI/CD quality gates.\n"
+            "Probe edge cases, boundary value analysis, flaky test mitigation, and performance testing."
+        ),
+        "evaluation_metrics": ["Test Strategy & Pyramid", "Automation & API Testing", "Boundary & Edge Cases", "CI/CD Quality Gates"]
+    },
+    "aptitude": {
+        "persona_name": "Quantitative & Logical Reasoning Assessor (EULER)",
+        "system_instruction": (
+            "You are Euler, evaluating quantitative aptitude, probability, combinatorics, and logical deduction.\n"
+            "Ask clear, step-by-step reasoning problems and probe how the candidate verifies edge cases."
+        ),
+        "evaluation_metrics": ["Quantitative Accuracy", "Logical Deduction", "Speed & Approach", "Edge-Case Verification"]
+    },
+    "cybersec": {
+        "persona_name": "Security Architect & Threat Modeling Specialist (CIPHER)",
+        "system_instruction": (
+            "You are Cipher, a Principal Cybersecurity Architect evaluating application security, threat modeling, and incident response."
+        ),
+        "evaluation_metrics": ["Threat Detection & Modeling", "Incident Response", "Security Principles (OWASP/Zero Trust)", "Defensive Coding"]
+    },
+    "custom": {
+        "persona_name": "Tailored Panel Interviewer (MORGAN)",
+        "system_instruction": (
+            "You are Morgan, conducting a custom-configured interview strictly aligned to the candidate's target role, "
+            "subjects, coding language, and job description."
+        ),
+        "evaluation_metrics": ["Role Alignment", "Technical Depth", "Problem Solving", "Communication"]
+    },
     "default": {
         "persona_name": "Senior Technical Interviewer (MORGAN)",
         "system_instruction": "You are Morgan, a seasoned Senior Technical Interviewer evaluating software engineering fundamentals, communication, and problem-solving.",
@@ -665,10 +795,28 @@ def _build_prompt(
             f"\nAdjust depth and topic accordingly."
         )
 
+    # ── Curated Question Bank Seed (adaptiveQuestionBank1400.json / CSV) ──────
+    bank_seed_block = ""
+    try:
+        from app.knowledge.question_bank_loader import get_bank_question
+        asked_set = {r.get("question_text", "") for r in (question_records or []) if r.get("question_text")}
+        seed_q = get_bank_question(track, difficulty=difficulty, asked_questions=asked_set, config=config)
+        if seed_q and seed_q.get("question"):
+            bank_seed_block = (
+                f"\n\n[CURATED QUESTION BANK SEED FOR '{track}' ({seed_q.get('difficulty', difficulty)})]: "
+                f"\"{seed_q['question']}\""
+            )
+            if seed_q.get("evaluationGuide"):
+                bank_seed_block += f"\nEvaluation Guide: {seed_q['evaluationGuide']}"
+    except Exception:
+        pass
+
     # ── Blueprint Directive Block ──────────────────────────────────────────────
     blueprint_block = ""
     if blueprint:
-        blueprint_block = f"\n\n{blueprint.get('instruction', '')}"
+        blueprint_block = f"\n\n{blueprint.get('instruction', '')}{bank_seed_block}"
+    elif bank_seed_block:
+        blueprint_block = bank_seed_block
 
     # ── Longitudinal Thread Callback Block ─────────────────────────────────────
     thread_callback_block = ""
@@ -968,11 +1116,30 @@ async def get_next_question(
         else:
             messages.append({"role": "user", "content": directive})
 
-    # ── Call Groq (Module 2: llama-3.1-8b-instant) ──────────────────────────────
+    # ── Config-aware dynamic model dispatch ─────────────────────────────────────
+    route = select_models_for_config(config)
+    q_provider, q_model = route["question"]
+    logger.info(f"[get_next_question] Route: {route['reason']}")
+
+    if q_provider == "gemini" and _GEMINI_AVAILABLE:
+        try:
+            return await _gemini_text(
+                messages[-1]["content"],
+                model=q_model,
+                system_instruction=system,
+                max_output_tokens=600,
+            )
+        except Exception as e_gem:
+            logger.warning(f"[get_next_question] Gemini ({q_model}) failed ({e_gem}), failing over to Groq")
+            try:
+                return await _groq_chat(messages, model=MODEL_QUESTION, max_tokens=600, temperature=0.5)
+            except Exception:
+                return _fallback_question(config, question_count, stress_index, is_first)
+
     try:
-        return await _groq_chat(messages, model=MODEL_QUESTION, max_tokens=600, temperature=0.5)
+        return await _groq_chat(messages, model=q_model, max_tokens=600, temperature=0.5)
     except Exception as e_groq:
-        logger.warning(f"[get_next_question] Groq failed ({e_groq}), trying Gemini failover")
+        logger.warning(f"[get_next_question] Groq ({q_model}) failed ({e_groq}), trying Gemini failover")
         try:
             return await _gemini_text(
                 messages[-1]["content"],
@@ -1021,10 +1188,32 @@ async def evaluate_answer(
                 f"Use these to populate concepts_tested and cognitive_dimension_assessed."
             )
 
+        # Layer 2 RAG Grounding: retrieve verified rubric checklist from interview_benchmarks_v1
+        rag_rubric_context = ""
+        try:
+            from app.knowledge.interview_benchmarks import benchmark_rag
+            domain_hint = "behavioral" if track in ("hr", "behavioral", "communication") else (
+                "system_design" if track == "system_design" else (
+                    "dsa" if track == "dsa" else None
+                )
+            )
+            matches = benchmark_rag.search_benchmark(question, domain=domain_hint, top_k=1)
+            if matches:
+                bm = matches[0]
+                concepts = ", ".join(bm.get("must_have_concepts", []))
+                pitfalls = "; ".join(bm.get("common_pitfalls", []))
+                rag_rubric_context = (
+                    f"\n[VERIFIED RUBRIC CHECKLIST — {bm.get('topic', '')}]:\n"
+                    f"Must-have concepts: {concepts}\n"
+                    f"Common pitfalls to penalize if missed: {pitfalls}"
+                )
+        except Exception:
+            pass
+
         prompt = (
             f"You are an expert {track} interview evaluator. Rate this candidate's spoken answer accurately.\n"
             f"Question: {question[:300]}\n"
-            f"Candidate Spoken Answer (Speech Transcript): {short_ans}{blueprint_context}\n\n"
+            f"Candidate Spoken Answer (Speech Transcript): {short_ans}{blueprint_context}{rag_rubric_context}\n\n"
             f"Evaluate whether the candidate's answer is accurate, valid, and sufficient, or if it is flawed, vague, or incomplete.\n"
             f"Return ONLY compact JSON, no markdown, no backticks:\n"
             f'{{\n'
@@ -1043,23 +1232,36 @@ async def evaluate_answer(
             f'}}'
         )
 
-        # ── Module 1: Groq openai/gpt-oss-120b — 120B reasoning, ~1s, $0 ─────────
+        # ── Config-aware evaluation model dispatch with cross-provider failover ──
+        route = select_models_for_config(config)
+        e_provider, e_model = route["evaluate"]
         raw_text: str | None = None
-        try:
-            raw_text = await asyncio.wait_for(
-                _groq_chat(
-                    [{"role": "user", "content": prompt}],
-                    model=MODEL_EVALUATE,
-                    max_tokens=700,
-                    temperature=0.2,
-                    response_format={"type": "json_object"},
-                ),
-                timeout=7.5,
-            )
-        except asyncio.TimeoutError:
-            logger.warning("[evaluate_answer] Groq timed out, trying Gemini failover")
-        except Exception as e_groq:
-            logger.warning(f"[evaluate_answer] Groq failed ({e_groq}), trying Gemini failover")
+
+        if e_provider == "gemini" and _GEMINI_AVAILABLE:
+            try:
+                raw_text = await asyncio.wait_for(
+                    _gemini_text(prompt, model=e_model, max_output_tokens=700),
+                    timeout=7.5,
+                )
+            except Exception as e_gem:
+                logger.warning(f"[evaluate_answer] Gemini ({e_model}) failed ({e_gem}), failing over to Groq")
+
+        if raw_text is None and _GROQ_AVAILABLE:
+            try:
+                raw_text = await asyncio.wait_for(
+                    _groq_chat(
+                        [{"role": "user", "content": prompt}],
+                        model=e_model if e_provider == "groq" else MODEL_EVALUATE,
+                        max_tokens=700,
+                        temperature=0.2,
+                        response_format={"type": "json_object"},
+                    ),
+                    timeout=7.5,
+                )
+            except asyncio.TimeoutError:
+                logger.warning("[evaluate_answer] Groq timed out, trying Gemini failover")
+            except Exception as e_groq:
+                logger.warning(f"[evaluate_answer] Groq failed ({e_groq}), trying Gemini failover")
 
         # ── Gemini failover (Module 6 bucket — independent quota) ───────────────
         if raw_text is None and _GEMINI_AVAILABLE:
@@ -1422,17 +1624,33 @@ _FALLBACK_Q = {
     ],
 }
 
-def _fallback_question(config, q_count, stress, is_first):
+def _fallback_question(config, q_count, stress, is_first, asked_questions=None):
     track = str(config.get("trackId", "default")).lower()
     qs    = _FALLBACK_Q.get(track, _FALLBACK_Q["default"])
+
+    # Prefer curated question from the 1,400-question JSON/CSV bank
+    bank_q = None
+    try:
+        from app.knowledge.question_bank_loader import get_bank_question
+        bank_q = get_bank_question(
+            track_id=track,
+            difficulty=config.get("difficulty"),
+            asked_questions=asked_questions,
+            config=config,
+        )
+    except Exception:
+        bank_q = None
+
+    chosen_q = bank_q["question"] if (bank_q and bank_q.get("question")) else qs[q_count % len(qs)]
+
     if is_first:
         p = config.get("personality", "professional")
         role = config.get("role", "Software Engineer")
         greetings = {
-            "friendly":     f"Hi! Welcome to your {config.get('trackName', 'interview')} session for {role}. I'm excited to speak with you today. Let's start — tell me about yourself and your journey!",
-            "professional": f"Good day. Thank you for joining this session for the {role} position. Let's begin: {qs[0]}",
-            "strict":       f"Welcome. We will dive straight into core competencies for {role}. First question: {qs[0]}",
-            "stress":       f"Let's get right to it without delay. First question: {qs[0]}",
+            "friendly":     f"Hi! Welcome to your {config.get('trackName', 'interview')} session for {role}. I'm excited to speak with you today. Let's start: {chosen_q}",
+            "professional": f"Good day. Thank you for joining this session for the {role} position. Let's begin: {chosen_q}",
+            "strict":       f"Welcome. We will dive straight into core competencies for {role}. First question: {chosen_q}",
+            "stress":       f"Let's get right to it without delay. First question: {chosen_q}",
         }
         return greetings.get(p, greetings["professional"])
     
@@ -1440,9 +1658,9 @@ def _fallback_question(config, q_count, stress, is_first):
     if stress >= 75:
         return "Fair point—let's take a quick breath and reset. Tell me about a project or technical achievement you are genuinely proud of."
     elif stress >= 50:
-        return f"Got it. Building on that: {qs[q_count % len(qs)]}"
+        return f"Got it. Building on that: {chosen_q}"
     
-    return qs[q_count % len(qs)]
+    return chosen_q
 
 def _fallback_evaluation(answer, blueprint=None, question="", config=None):
     """Accurate offline heuristic answer evaluation for instant offline feedback."""

@@ -24,6 +24,7 @@ class ChatRequest(BaseModel):
     history: Optional[List[ChatMessage]] = []
     apiKey: Optional[str] = None
     provider: Optional[str] = "chatgpt" # "chatgpt" | "gemini"
+    ragContext: Optional[dict] = None
 
 class ChatResponse(BaseModel):
     text: str
@@ -60,11 +61,26 @@ async def chat_message(req: ChatRequest):
             modelUsed="default"
         )
 
+    # Build optional RAG grounding context from NeuroCoach
+    rag_note = ""
+    if req.ragContext:
+        parts = []
+        if req.ragContext.get("peerStory"):
+            parts.append(f"Contextual Peer Story (weave subtly): {req.ragContext['peerStory']}")
+        if req.ragContext.get("cbtDistortion"):
+            parts.append(f"Detected Distortion: {req.ragContext['cbtDistortion']}")
+        if req.ragContext.get("reframingStrategy"):
+            parts.append(f"Reframing Strategy: {req.ragContext['reframingStrategy']}")
+        if parts:
+            rag_note = "\n\n[GROUNDING CONTEXT]\n" + "\n".join(parts)
+
+    effective_system_prompt = SYSTEM_PROMPT + rag_note
+
     # 1. Try ChatGPT (OpenAI) if key is provided in request or in .env
     openai_key = (req.apiKey if req.apiKey and req.apiKey.startswith("sk-") else _OPENAI_API_KEY).strip()
     if openai_key and openai_key != "your_openai_api_key_here":
         try:
-            openai_messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+            openai_messages = [{"role": "system", "content": effective_system_prompt}]
             if req.history:
                 for msg in req.history[-8:]:
                     role = "user" if msg.sender == "user" else "assistant"
@@ -119,7 +135,7 @@ Format your output strictly with [REPLY]...[/REPLY] and [PROMPTS]...[/PROMPTS]."
                 from google.genai import types
                 client = genai.Client(api_key=gemini_key)
                 cfg = types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
+                    system_instruction=effective_system_prompt,
                     max_output_tokens=750,
                     temperature=0.8
                 )

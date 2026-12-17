@@ -775,21 +775,8 @@ def search_web_rag(
         "official_site": kg_domain
     }
 
-    # Construct People Also Ask
-    people_also_ask = [
-        {
-            "question": f"What are the core technical invariants of {clean_q}?",
-            "answer": f"{clean_q} governs deterministic state execution, memory safety boundaries, and time-space trade-offs frequently asked in SDE campus recruitment rounds."
-        },
-        {
-            "question": f"Where can I find verified tutorials and documentation for {clean_q}?",
-            "answer": f"Developer portals including GeeksforGeeks, MDN Web Docs, FreeCodeCamp, W3Schools, and official documentation repositories provide practical tutorials, code implementations, and architecture diagrams for {clean_q}."
-        },
-        {
-            "question": f"What are the most common interview traps for {clean_q}?",
-            "answer": f"Interviewer gotchas include handling null/overflow corner cases, race conditions in multi-threaded executions, and justifying Big-O amortized complexity."
-        }
-    ]
+    # Construct People Also Ask (LLM-grounded in retrieved snippets when API key available, else deterministic)
+    people_also_ask = _build_grounded_paa(clean_q, results)
 
     # Related searches
     related_searches = [
@@ -822,6 +809,65 @@ def search_web_rag(
         "websites": results,
         "related_searches": related_searches
     }
+
+
+def _build_grounded_paa(clean_q: str, results: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    """
+    Generates People-Also-Ask Q&A grounded in retrieved web snippets via Groq/Gemini
+    when configured, with a fast deterministic fallback.
+    """
+    fallback = [
+        {
+            "question": f"What are the core technical invariants of {clean_q}?",
+            "answer": f"{clean_q} governs deterministic state execution, memory safety boundaries, and time-space trade-offs frequently asked in SDE campus recruitment rounds."
+        },
+        {
+            "question": f"Where can I find verified tutorials and documentation for {clean_q}?",
+            "answer": f"Developer portals including GeeksforGeeks, MDN Web Docs, FreeCodeCamp, W3Schools, and official documentation repositories provide practical tutorials, code implementations, and architecture diagrams for {clean_q}."
+        },
+        {
+            "question": f"What are the most common interview traps for {clean_q}?",
+            "answer": f"Interviewer gotchas include handling null/overflow corner cases, race conditions in multi-threaded executions, and justifying Big-O amortized complexity."
+        }
+    ]
+    if not results:
+        return fallback
+
+    snippets = "\n".join(
+        f"- {r.get('title', '')} ({r.get('domain', '')}): {r.get('description', '')}"
+        for r in results[:4]
+    )
+    prompt = (
+        f"Based ONLY on these search snippets for '{clean_q}':\n{snippets}\n\n"
+        'Return a JSON array of 3 concise interview Q&A objects: [{"question": "...", "answer": "..."}].'
+    )
+
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    if groq_key and groq_key != "your_groq_api_key_here":
+        try:
+            with httpx.Client(timeout=2.5) as client:
+                res = client.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
+                    json={
+                        "model": "llama-3.1-8b-instant",
+                        "messages": [{"role": "user", "content": prompt}],
+                        "temperature": 0.2,
+                        "max_tokens": 450,
+                    },
+                )
+                if res.status_code == 200:
+                    import json as _json
+                    raw = res.json()["choices"][0]["message"]["content"].strip()
+                    start_i, end_i = raw.find("["), raw.rfind("]") + 1
+                    if start_i != -1 and end_i > start_i:
+                        parsed = _json.loads(raw[start_i:end_i])
+                        if isinstance(parsed, list) and len(parsed) >= 2:
+                            return [{"question": str(p["question"]), "answer": str(p["answer"])} for p in parsed[:3]]
+        except Exception:
+            pass
+
+    return fallback
 
 
 def fetch_document_content(url: str) -> Dict[str, Any]:

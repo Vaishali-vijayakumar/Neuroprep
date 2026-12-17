@@ -352,19 +352,49 @@ Rules:
         "explanation_score": 3,
     }
 
-    try:
-        client = genai_sdk.Client(api_key=_GEMINI_API_KEY)
-        response = client.models.generate_content(model=_MODEL, contents=prompt)
-        text = response.text.strip()
+    import json
+    difficulty = str(problem.get("difficulty") or "Medium").lower()
+    selected_gemini_model = (
+        os.getenv("GEMINI_DSA_HARD_MODEL", "gemini-2.5-flash")
+        if ("hard" in difficulty or n_upper > 100_000)
+        else _MODEL
+    )
 
-        # Extract JSON block
-        import json
-        json_match = re.search(r'\{[\s\S]*\}', text)
-        if json_match:
-            data = json.loads(json_match.group())
-            # Clamp explanation_score
-            data["explanation_score"] = max(0, min(5, int(data.get("explanation_score", 3))))
-            return data
-        return fallback
-    except Exception as e:
-        return fallback
+    if _GEMINI_API_KEY and _GEMINI_API_KEY != "your_gemini_api_key_here":
+        try:
+            client = genai_sdk.Client(api_key=_GEMINI_API_KEY)
+            response = client.models.generate_content(model=selected_gemini_model, contents=prompt)
+            text = response.text.strip()
+            json_match = re.search(r'\{[\s\S]*\}', text)
+            if json_match:
+                data = json.loads(json_match.group())
+                data["explanation_score"] = max(0, min(5, int(data.get("explanation_score", 3))))
+                return data
+        except Exception:
+            pass
+
+    # Groq 120B failover when Gemini key is absent or rate-limited
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    if groq_key and groq_key != "your_groq_api_key_here":
+        try:
+            import httpx
+            async with httpx.AsyncClient(timeout=8.0) as http_client:
+                res = await http_client.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"},
+                    json={
+                        "model": os.getenv("MODEL_EVALUATE", "openai/gpt-oss-120b"),
+                        "messages": [{"role": "user", "content": prompt}],
+                        "temperature": 0.2,
+                        "max_tokens": 500,
+                        "response_format": {"type": "json_object"},
+                    },
+                )
+                if res.status_code == 200:
+                    data = json.loads(res.json()["choices"][0]["message"]["content"])
+                    data["explanation_score"] = max(0, min(5, int(data.get("explanation_score", 3))))
+                    return data
+        except Exception:
+            pass
+
+    return fallback

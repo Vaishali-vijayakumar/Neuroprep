@@ -267,3 +267,99 @@ class VideoPrepSearchEngine:
 def search_youtube_video_rag(query: str, top_k: int = 6) -> Dict[str, Any]:
     """Entrypoint function for router & client search."""
     return VideoPrepSearchEngine.search(query, max_results=top_k)
+
+
+def query_video_transcript_rag(video_id: str, query: str, top_k: int = 4) -> Dict[str, Any]:
+    """
+    True Content RAG over a YouTube video's transcript via youtube-transcript-api.
+    Groups transcript into ~45s windows and ranks with hybrid BM25 + CrossEncoder RRF.
+    """
+    start_time = time.time()
+    vid = (video_id or "").strip()
+    clean_query = (query or "").strip()
+    if not vid or not clean_query:
+        return {"success": False, "error": "video_id and query are required.", "segments": []}
+
+    try:
+        from youtube_transcript_api import YouTubeTranscriptApi
+        from app.knowledge.rag_utils import bm25_scores, hybrid_rerank
+        from app.knowledge.resource_index import resource_index
+
+        cached = resource_index.search_cached_chunks(clean_query, "video_transcript", vid, top_k=top_k)
+        if cached:
+            return {
+                "success": True,
+                "video_id": vid,
+                "query": clean_query,
+                "cached_in_qdrant": True,
+                "latency_seconds": round(time.time() - start_time, 2),
+                "segments": cached,
+            }
+
+        api = YouTubeTranscriptApi()
+        if hasattr(api, "fetch"):
+            raw_transcript = api.fetch(vid)
+            entries = [{"text": s.text, "start": s.start, "duration": s.duration} for s in raw_transcript]
+        else:
+            entries = YouTubeTranscriptApi.get_transcript(vid)
+
+        if not entries:
+            return {"success": False, "error": "No transcript available.", "segments": []}
+
+        # Group into ~45-second semantic windows
+        windows: List[Dict[str, Any]] = []
+        buf_text: List[str] = []
+        win_start = float(entries[0].get("start", 0.0))
+
+        for item in entries:
+            t_start = float(item.get("start", 0.0))
+            txt = (item.get("text") or "").replace("\n", " ").strip()
+            if not txt:
+                continue
+            buf_text.append(txt)
+            if t_start - win_start >= 45.0:
+                sec = int(win_start)
+                windows.append({
+                    "id": f"{vid}_{sec}",
+                    "start_seconds": sec,
+                    "timestamp": f"{sec // 60}:{sec % 60:02d}",
+                    "deep_link_url": f"https://www.youtube.com/watch?v={vid}&t={sec}s",
+                    "text": " ".join(buf_text),
+                })
+                buf_text = []
+                win_start = t_start
+
+        if buf_text:
+            sec = int(win_start)
+            windows.append({
+                "id": f"{vid}_{sec}",
+                "start_seconds": sec,
+                "timestamp": f"{sec // 60}:{sec % 60:02d}",
+                "deep_link_url": f"https://www.youtube.com/watch?v={vid}&t={sec}s",
+                "text": " ".join(buf_text),
+            })
+
+        docs = [w["text"] for w in windows]
+        scores = bm25_scores(clean_query, docs)
+        idx_order = sorted(range(len(windows)), key=lambda i: scores[i], reverse=True)
+        candidates = [windows[i] for i in idx_order[:max(top_k * 3, 10)]]
+
+        top_segments = hybrid_rerank(
+            query=clean_query,
+            candidates=candidates,
+            top_k=top_k,
+            text_fn=lambda w: w["text"],
+            id_fn=lambda w: w["id"],
+        )
+        resource_index.upsert_chunks("video_transcript", vid, windows)
+
+        return {
+            "success": True,
+            "video_id": vid,
+            "query": clean_query,
+            "windows_indexed": len(windows),
+            "latency_seconds": round(time.time() - start_time, 2),
+            "segments": top_segments,
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e), "segments": []}

@@ -124,11 +124,9 @@ OUTPUT FORMAT:
 ["Prompt 1", "Prompt 2", "Prompt 3"]
 [/PROMPTS]`;
 
-const DEFAULT_OPENAI_KEY = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_OPENAI_API_KEY) || '';
-
 export class CognitiveEmotionalRAGEngine {
   /**
-   * Primary Async AI Entry Point — calls ChatGPT / Backend API with Crisis Triage & Peer RAG
+   * Primary Async AI Entry Point — routes through Backend API with Crisis Triage & Peer RAG
    */
   static async generateChatbotResponseAsync(latestMessage, conversationHistory = []) {
     const rawText = (latestMessage || '').trim();
@@ -149,71 +147,24 @@ export class CognitiveEmotionalRAGEngine {
     const lower = rawText.toLowerCase();
     const analysis = this.analyzeSentimentAndContext(rawText, lower, conversationHistory);
     const peerStory = pickRandom(CONTEXTUAL_HOPE_VAULT[analysis.state] || []);
+    const cbtContext = CBT_DISTORTION_REGISTRY[analysis.state];
     const actionTrigger = (analysis.state === 'INTERVIEW_ANXIETY' || analysis.state === 'BURNOUT_EXHAUSTION') ? 'OPEN_BREATHING' : null;
 
-    const customOpenAIKey = (typeof window !== 'undefined' ? localStorage.getItem('openai_api_key') : null) || DEFAULT_OPENAI_KEY;
-
-    // ── STAGE 2: DIRECT BROWSER-TO-CHATGPT CALL WITH PEER RAG ──
-    if (customOpenAIKey && customOpenAIKey.startsWith('sk-')) {
-      try {
-        const cbtContext = CBT_DISTORTION_REGISTRY[analysis.state];
-        const enrichedSystemPrompt = `${SYSTEM_PROMPT}\n\n[CONTEXTUAL PEER SUCCESS STORY (WEAVE SUBTLY)]:\n"${peerStory}"\n\n[DETECTED CBT DISTORTION]: ${cbtContext?.distortion || 'General Stress'}\n[REFRAMING STRATEGY]: ${cbtContext?.reframingStrategy || 'Empathetic validation'}`;
-
-        const messages = [{ role: 'system', content: enrichedSystemPrompt }];
-
-        (conversationHistory || []).slice(-6).forEach(m => {
-          messages.push({
-            role: m.sender === 'user' ? 'user' : 'assistant',
-            content: m.text || ''
-          });
-        });
-
-        messages.push({ role: 'user', content: rawText });
-
-        const directRes = await fetch('https://api.openai.com/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${customOpenAIKey}`
-          },
-          body: JSON.stringify({
-            model: 'gpt-4o-mini',
-            messages: messages,
-            temperature: 0.8,
-            max_tokens: 750
-          })
-        });
-
-        if (directRes.ok) {
-          const directData = await directRes.json();
-          const rawOut = directData?.choices?.[0]?.message?.content || '';
-          if (rawOut) {
-            const { replyText, prompts } = this.parseReplyAndPrompts(rawOut);
-            return {
-              text: replyText,
-              insight: this.buildInsightPayload(analysis, replyText),
-              suggestedPrompts: prompts,
-              actionTrigger,
-              cbtDistortion: cbtContext?.distortion
-            };
-          }
-        }
-      } catch (e) {
-        console.warn('[NeuroCoach] Direct API error, falling back:', e);
-      }
-    }
-
-    // ── STAGE 3: BACKEND API FALLBACK ──
+    // ── STAGE 2: BACKEND API (No client-side API keys exposed) ──
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
 
       const res = await fetch(`${API_BASE}/api/chat/message`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: rawText,
-          apiKey: customOpenAIKey || null,
+          ragContext: {
+            peerStory: peerStory || null,
+            cbtDistortion: cbtContext?.distortion || null,
+            reframingStrategy: cbtContext?.reframingStrategy || null
+          },
           history: (conversationHistory || []).slice(-6).map(m => ({
             sender: m.sender || 'user',
             text: m.text || ''
@@ -232,13 +183,13 @@ export class CognitiveEmotionalRAGEngine {
             insight: this.buildInsightPayload(analysis, data.text),
             suggestedPrompts: data.suggestedPrompts || ["How should I prep next?", "Help me analyze what happened", "Give me a daily plan"],
             actionTrigger,
-            cbtDistortion: CBT_DISTORTION_REGISTRY[analysis.state]?.distortion
+            cbtDistortion: cbtContext?.distortion
           };
         }
       }
     } catch (_) {}
 
-    // ── STAGE 4: LOCAL GENERATIVE SYNTHESIZER (ZERO-API OFFLINE) ──
+    // ── STAGE 3: LOCAL GENERATIVE SYNTHESIZER (ZERO-API OFFLINE) ──
     return this.generateChatbotResponse(rawText, conversationHistory);
   }
 

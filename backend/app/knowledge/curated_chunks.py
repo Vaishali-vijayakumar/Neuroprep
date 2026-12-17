@@ -252,5 +252,162 @@ CURATED_KNOWLEDGE_CHUNKS = [
             "throughout the year. Evaluation off-campus places higher weight on public repositories, reproducible side projects, and verifiable "
             "system proficiency than on single 45-minute timed algorithm rounds."
         )
+    },
+
+    # ── E. OVERTHINKING & RUMINATION CONTROL ──
+    {
+        "id": "overthinking_worry_window_016",
+        "category": "overthinking",
+        "support_type": "coping_technique",
+        "source_title": "Cognitive Behavioral Rumination Protocol",
+        "source_url": None,
+        "verified": True,
+        "version": 2,
+        "title": "Scheduled 10-Minute Worry Window & Fact Check",
+        "text": (
+            "Post-interview rumination loops replay single mistakes and treat worst-case guesses as certainties. "
+            "Contain the loop by writing down the exact unanswered question ('Will I get shortlisted?') and separating "
+            "controllable actions (preparing for the next company's OA) from uncontrollable outcomes (committee deliberations). "
+            "Once written down, close the note and switch to a concrete 15-minute physical or low-friction task."
+        )
+    },
+    {
+        "id": "overthinking_spotlight_bias_017",
+        "category": "overthinking",
+        "support_type": "coping_technique",
+        "source_title": "Interviewer Evaluation Calibration",
+        "source_url": None,
+        "verified": True,
+        "version": 2,
+        "title": "Why Minor Syntax Slips Rarely Decide Interviews",
+        "text": (
+            "Candidates often obsess over a single syntax slip or helper-function rename after an interview ends. "
+            "In practice, interviewers grade on problem decomposition, invariant correctness, communication clarity, and "
+            "response to hints—not compiler-perfect memory. A minor slip is rarely disqualifying if your core logic was sound."
+        )
+    },
+
+    # ── F. PRACTICAL PLANNING: DSA, SYSTEM DESIGN, HR, ATS & OFF-CAMPUS ──
+    {
+        "id": "plan_dsa_pattern_focus_018",
+        "category": "planning_support",
+        "support_type": "placement_guide",
+        "source_title": "High-ROI DSA Preparation Playbook",
+        "source_url": None,
+        "verified": True,
+        "version": 2,
+        "title": "Pattern-Based DSA Practice Over Random Grinding",
+        "text": (
+            "Instead of solving 300 random problems, master 12 core patterns: Two Pointers, Sliding Window, Binary Search on Answer, "
+            "Monotonic Stack, Tree DFS/BFS, Graph Topological Sort/Dijkstra, Heap Top-K, Backtracking, and 1D/2D Dynamic Programming. "
+            "Spend 25 minutes attempting independently, then study the state transition and re-implement from scratch 48 hours later."
+        )
+    },
+    {
+        "id": "plan_system_design_framework_019",
+        "category": "planning_support",
+        "support_type": "placement_guide",
+        "source_title": "Entry-Level System Design Blueprint",
+        "source_url": None,
+        "verified": True,
+        "version": 2,
+        "title": "4-Step System Design Interview Structure",
+        "text": (
+            "For SDE-1 and internship system design or LLD rounds, follow a 4-step cadence: "
+            "1. Clarify functional requirements and scale (QPS, read/write ratio); "
+            "2. Define core API endpoints and database schema (SQL vs NoSQL trade-off); "
+            "3. Sketch high-level data flow (Client -> Load Balancer -> App -> Cache/DB); "
+            "4. Address one bottleneck (Redis caching, DB indexing, or async message queue)."
+        )
+    },
+    {
+        "id": "plan_hr_star_method_020",
+        "category": "planning_support",
+        "support_type": "placement_guide",
+        "source_title": "Behavioral & HR Interview Calibration",
+        "source_url": None,
+        "verified": True,
+        "version": 2,
+        "title": "Structuring Behavioral Answers with STAR + Reflection",
+        "text": (
+            "Prepare 4 versatile stories (a technical bug/failure, a team disagreement, a tight deadline, and an ownership initiative) "
+            "using Situation, Task, Action, and measurable Result. Spend 60% of the answer on your personal Action and end with "
+            "one concrete engineering lesson you applied afterward."
+        )
+    },
+    {
+        "id": "plan_resume_ats_audit_021",
+        "category": "planning_support",
+        "support_type": "action_template",
+        "source_title": "Technical Resume & ATS Optimization",
+        "source_url": None,
+        "verified": True,
+        "version": 2,
+        "title": "15-Minute XYZ Bullet & ATS Keyword Audit",
+        "text": (
+            "If you are getting screened out before OAs, audit your top 3 project bullets using the XYZ formula: "
+            "'Accomplished [X] as measured by [Y], by doing [Z]'. Replace vague verbs ('worked on') with concrete metrics "
+            "(latency reduction, test coverage, user count) and mirror exact stack keywords from the job description."
+        )
+    },
+    {
+        "id": "plan_service_to_product_bridge_022",
+        "category": "peer_comparison",
+        "support_type": "placement_guide",
+        "source_title": "Early-Career Mobility & Upskilling Strategy",
+        "source_url": None,
+        "verified": True,
+        "version": 2,
+        "title": "Turning a Service-Company Offer into a Launchpad",
+        "text": (
+            "Starting at a service-based firm provides financial independence and production exposure while keeping your career "
+            "trajectory open. Dedicate 5 focused hours weekly to system design, backend/cloud depth, and 3 DSA patterns; "
+            "after 9-14 months of real engineering delivery, lateral hiring loops evaluate your production impact rather than campus CTC."
+        )
+    },
+    {
+        "id": "plan_offcampus_referral_loop_023",
+        "category": "planning_support",
+        "support_type": "action_template",
+        "source_title": "Off-Campus Pipeline Playbook",
+        "source_url": None,
+        "verified": True,
+        "version": 2,
+        "title": "High-Signal Cold Outreach & Referral Template",
+        "text": (
+            "Cold-applying on portals has low response rates compared to targeted referrals. Identify 5 engineers at target companies "
+            "working on stacks matching your projects, and send a 4-line message with: role ID, 1-line project impact metric, "
+            "live demo/GitHub link, and resume PDF."
+        )
+    },
+    {
+        "id": "plan_burnout_micro_sprint_024",
+        "category": "burnout_or_fatigue",
+        "support_type": "action_template",
+        "source_title": "Sustainable Placement Pacing",
+        "source_url": None,
+        "verified": True,
+        "version": 2,
+        "title": "The 25-Minute Minimum Viable Prep Day",
+        "text": (
+            "On high-fatigue days, abandon 4-hour study marathons. Commit to one 25-minute Pomodoro: review 1 previously solved "
+            "problem's core pattern and write 5 flashcards for OS/DBMS. Preserving daily momentum without exhaustion beats "
+            "forcing 5 hours and burning out for a week."
+        )
+    },
+    {
+        "id": "verified_gpa_cutoff_reality_025",
+        "category": "self_doubt",
+        "support_type": "verified_fact",
+        "source_title": "Campus Eligibility & Lateral Reality",
+        "source_url": None,
+        "verified": True,
+        "version": 2,
+        "title": "CGPA Filters vs Real Engineering Evaluation",
+        "text": (
+            "Campus portals use CGPA cutoffs purely as coarse administrative filters when thousands of students apply to one drive. "
+            "Once you pass the cutoff or enter off-campus/startup pipelines, hiring panels evaluate live problem-solving, debugging, "
+            "and project depth—CGPA ceases to be a differentiator."
+        )
     }
 ]

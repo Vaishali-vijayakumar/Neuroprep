@@ -42,6 +42,9 @@ lerna-debug.log*
 Thumbs.db
 desktop.ini
 
+# Vector DB Local Persistence
+backend/.qdrant_data/
+
 # IDE & Editor files
 .vscode/
 .idea/

@@ -27,9 +27,16 @@ import asyncio
 from typing import List, Dict, Any, Optional
 import numpy as np
 
-# Qdrant Vector DB
+# Qdrant Vector DB & Shared RAG Utils
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue
+from qdrant_client.models import Distance, VectorParams, PointStruct, Filter, FieldCondition, MatchValue, PayloadSchemaType
+from app.knowledge.rag_utils import (
+    EMBEDDING_DIM,
+    compute_embedding as shared_compute_embedding,
+    get_qdrant_client as shared_get_qdrant_client,
+    bm25_scores,
+    hybrid_rerank,
+)
 
 # Environment & Keys
 from dotenv import load_dotenv
@@ -294,6 +301,125 @@ KNOWLEDGE_CHUNKS_DATA = [
             "Between December and February, second-wave campus drives opened, and they received 3 top product offers in January."
         ),
         "key_metric": "Over 50% of great offers come in the second wave (November through February)."
+    },
+
+    # ── SERVICE-VS-PRODUCT & PACKAGE COMPARISON ──
+    {
+        "id": "cbt_service_vs_product",
+        "category": "cbt_framework",
+        "stage": "service_vs_product",
+        "topic": "career_trajectory",
+        "title": "Your First CTC Is a Starting Coordinate, Not a Ceiling",
+        "content": (
+            "Seeing batchmates celebrate higher product-company packages while you hold a service-company offer can trigger intense comparison. "
+            "Remember: your first offer is a paid launchpad and financial safety net, not a permanent label. "
+            "Once you have 12 months of production experience, lateral hiring evaluates your real engineering impact, not your campus starting CTC."
+        ),
+        "key_metric": "First salary is a starting coordinate; lateral jumps happen within 12-18 months."
+    },
+    {
+        "id": "attrition_service_vs_product",
+        "category": "stage_attrition",
+        "stage": "service_vs_product",
+        "topic": "campus_distribution",
+        "title": "How Campus Offer Distribution Actually Works",
+        "content": (
+            "In most engineering colleges, marquee product firms hire only 3-8% of the batch due to tiny campus headcount budgets, "
+            "while over 70% of placed graduates begin in service or mid-sized firms. Many engineers who lead product teams today "
+            "started at TCS, Infosys, Cognizant, or Wipro and switched after building real-world backend or cloud skills."
+        ),
+        "key_metric": "Marquee campus slots cover under 8% of students; lateral mobility is the norm."
+    },
+    {
+        "id": "alumni_service_to_product",
+        "category": "alumni_precedent",
+        "stage": "service_vs_product",
+        "topic": "lateral_switch",
+        "title": "Senior Story: 4 LPA Service Offer -> 22 LPA Product Switch",
+        "content": (
+            "A Batch 2022 senior felt crushed graduating with a 4 LPA service offer while friends joined tier-1 product firms. "
+            "They used evenings to build two production microservices and practice 3 DSA patterns a week. "
+            "Fourteen months later, they cleared a 22 LPA product unicorn lateral loop."
+        ),
+        "key_metric": "Switched from 4 LPA to 22 LPA in 14 months via consistent weekend upskilling."
+    },
+
+    # ── RESUME / CGPA SHORTLISTING & GHOSTING ──
+    {
+        "id": "cbt_resume_shortlist",
+        "category": "cbt_framework",
+        "stage": "resume_shortlist",
+        "topic": "shortlist_filtering",
+        "title": "ATS & CGPA Filters Measure Keywords, Not Engineering Worth",
+        "content": (
+            "Getting rejected before even receiving an online test link feels invisible and unfair. "
+            "Automated resume screeners and CGPA cutoffs are blunt administrative filters used when 2,000+ applicants apply to 10 openings. "
+            "It means your resume phrasing or cutoff bracket missed an automated rule—never that you lack engineering ability."
+        ),
+        "key_metric": "Pre-OA rejections reflect automated keyword/cutoff filters, not coding skill."
+    },
+    {
+        "id": "attrition_resume_shortlist",
+        "category": "stage_attrition",
+        "stage": "resume_shortlist",
+        "topic": "applicant_volume",
+        "title": "The Reality of Off-Campus & Pre-OA Funnels",
+        "content": (
+            "Public job postings receive 1,500 to 4,000 applications within 48 hours, so recruiters only read the top 5% or referrals. "
+            "Without an internal referral or exact ATS stack keywords, over 85% of strong resumes are never seen by a human engineer."
+        ),
+        "key_metric": "Over 85% of portal applications are filtered before human review."
+    },
+    {
+        "id": "alumni_resume_referral_rebound",
+        "category": "alumni_precedent",
+        "stage": "resume_shortlist",
+        "topic": "referrals",
+        "title": "Senior Story: 40 Portal Rejections -> 3 Interviews via Referrals",
+        "content": (
+            "A student applied to 40 portals with zero callbacks. They rewrote their 3 project bullets with measurable metrics "
+            "and messaged 8 alumni engineers with their GitHub demo. Within two weeks, 3 referrals converted into technical interviews and 1 offer."
+        ),
+        "key_metric": "Metric-driven bullets + direct referrals beat cold portal applications 5x."
+    },
+
+    # ── SYSTEM DESIGN & ARCHITECTURE ROUNDS ──
+    {
+        "id": "cbt_system_design_ambiguity",
+        "category": "cbt_framework",
+        "stage": "system_design",
+        "topic": "design_ambiguity",
+        "title": "System Design Has No Single 'Right' Diagram",
+        "content": (
+            "Leaving a system design or LLD round feeling your architecture was 'wrong' is a classic trap. "
+            "Design rounds evaluate how you reason about trade-offs (latency vs consistency, SQL vs NoSQL, caching), not whether you "
+            "memorized one specific company's diagram."
+        ),
+        "key_metric": "Design rounds grade trade-off reasoning, not memorized diagrams."
+    },
+    {
+        "id": "attrition_system_design",
+        "category": "stage_attrition",
+        "stage": "system_design",
+        "topic": "leveling_calibration",
+        "title": "Why Design Rounds Often Feel Subjective",
+        "content": (
+            "System design rubrics vary widely between interviewers: one panelist focuses on database schema and indexing, "
+            "another on caching and rate limiting. Missing one panelist's favorite bottleneck is a calibration mismatch, not a lack of fundamentals."
+        ),
+        "key_metric": "Design interviews vary heavily by panelist focus area."
+    },
+    {
+        "id": "alumni_system_design_rebound",
+        "category": "alumni_precedent",
+        "stage": "system_design",
+        "topic": "lld_hld",
+        "title": "Senior Story: Failed LLD Round -> Cleared Backend Offer Next Week",
+        "content": (
+            "A student stumbled in a Rate Limiter design round because they jumped straight into code without clarifying QPS and storage. "
+            "They practiced a 4-step structure (Requirements -> API/DB -> Flow -> Bottlenecks) on 3 classic systems and aced their next backend loop."
+        ),
+        "key_metric": "A structured 4-step design template turned ambiguity into an offer."
     }
 ]
 
@@ -306,75 +432,55 @@ class RecoveryRAGService:
     def __init__(self):
         self.qdrant_client: Optional[QdrantClient] = None
         self.collection_name = "placement_recovery_v1"
-        self.embed_model = None
-        self.embed_dim = 384
+        self.embed_dim = EMBEDDING_DIM
         self._init_lock = asyncio.Lock()
         self._initialized = False
 
-    def _get_embedding_model(self):
-        if self.embed_model is None:
-            try:
-                from sentence_transformers import SentenceTransformer
-                # Use bge-small (fast, 384-dim, high semantic precision)
-                model_name = _EMBEDDING_MODEL_NAME if "bge" in _EMBEDDING_MODEL_NAME else "BAAI/bge-small-en-v1.5"
-                self.embed_model = SentenceTransformer(model_name)
-                self.embed_dim = self.embed_model.get_sentence_embedding_dimension()
-                print(f"[RAG] [OK] SentenceTransformer '{model_name}' loaded (dim: {self.embed_dim})")
-            except Exception as e:
-                print(f"[RAG] SentenceTransformer load note: {e}")
-                self.embed_model = "fallback"
-                self.embed_dim = 384
-        return self.embed_model
-
-    def compute_embedding(self, text: str) -> List[float]:
-        """Calculates dense vector for query or chunk."""
-        model = self._get_embedding_model()
-        if model != "fallback" and hasattr(model, "encode"):
-            try:
-                vec = model.encode(text, normalize_embeddings=True)
-                return vec.tolist()
-            except Exception as e:
-                print(f"[RAG] Encode error: {e}")
-
-        # Deterministic semantic hash fallback
-        np.random.seed(abs(hash(text)) % (2**32))
-        raw = np.random.randn(self.embed_dim)
-        norm = raw / np.linalg.norm(raw)
-        return norm.tolist()
+    def compute_embedding(self, text: str) -> Optional[List[float]]:
+        """Calculates dense vector for query or chunk via shared BGE-small singleton."""
+        return shared_compute_embedding(text)
 
     def initialize_qdrant(self):
-        """Initializes Qdrant vector database and seeds knowledge base."""
+        """Initializes shared persistent Qdrant vector database and seeds knowledge base."""
         if self.qdrant_client is not None:
             return
 
-        qdrant_url = os.getenv("QDRANT_URL", "")
-        if qdrant_url and qdrant_url.startswith("http"):
-            try:
-                self.qdrant_client = QdrantClient(url=qdrant_url, api_key=os.getenv("QDRANT_API_KEY", None))
-                print(f"[RAG] Connected to remote Qdrant at {qdrant_url}")
-            except Exception as e:
-                print(f"[RAG] Remote Qdrant connection failed ({e}), using in-memory mode")
-                self.qdrant_client = QdrantClient(":memory:")
-        else:
-            self.qdrant_client = QdrantClient(":memory:")
-            print("[RAG] [OK] In-memory Qdrant client initialized")
+        self.qdrant_client = shared_get_qdrant_client()
 
-        # Create or recreate collection
+        # Create collection if missing
         collections = [c.name for c in self.qdrant_client.get_collections().collections]
         if self.collection_name not in collections:
             self.qdrant_client.create_collection(
                 collection_name=self.collection_name,
                 vectors_config=VectorParams(size=self.embed_dim, distance=Distance.COSINE)
             )
-            print(f"[RAG] Created collection '{self.collection_name}'")
+            for field in ("stage", "category", "topic"):
+                try:
+                    self.qdrant_client.create_payload_index(
+                        collection_name=self.collection_name,
+                        field_name=field,
+                        field_schema=PayloadSchemaType.KEYWORD,
+                    )
+                except Exception:
+                    pass
+            print(f"[RAG] Created collection '{self.collection_name}' with payload indexes")
 
         self.seed_knowledge_base()
 
     def seed_knowledge_base(self):
         """Seeds Qdrant with CBT frameworks, stage attrition metrics, and alumni precedents."""
+        try:
+            if self.qdrant_client.count(self.collection_name).count >= len(KNOWLEDGE_CHUNKS_DATA):
+                return
+        except Exception:
+            pass
+
         points = []
         for idx, item in enumerate(KNOWLEDGE_CHUNKS_DATA):
             emb = self.compute_embedding(f"{item['title']} - {item['content']}")
+            if emb is None:
+                print("[RAG] Embedder unavailable; skipping Qdrant upsert (BM25 fallback active)")
+                return
             point = PointStruct(
                 id=idx + 1,
                 vector=emb,
@@ -399,6 +505,12 @@ class RecoveryRAGService:
     def infer_stage_from_text(self, text: str) -> str:
         """Infers interview stage from vent text if not explicitly provided."""
         lower = text.lower()
+        if any(w in lower for w in ["service", "tcs", "infosys", "wipro", "cognizant", "low package", "less package", "low ctc"]):
+            return "service_vs_product"
+        if any(w in lower for w in ["resume", "shortlist", "shortlisted", "ats", "cgpa", "gpa", "ghosted", "no callback", "no reply"]):
+            return "resume_shortlist"
+        if any(w in lower for w in ["system design", "lld", "hld", "architecture", "scalability", "low level design"]):
+            return "system_design"
         if any(w in lower for w in ["round 2", "second round", "r2", "technical 2", "round two"]):
             return "technical_round_2"
         if any(w in lower for w in ["round 1", "first round", "r1", "technical 1", "round one", "screening interview"]):
@@ -431,38 +543,47 @@ class RecoveryRAGService:
         )
 
         candidate_chunks = []
-        try:
-            res = self.qdrant_client.query_points(
-                collection_name=self.collection_name,
-                query=query_vector,
-                query_filter=search_filter,
-                limit=top_k_initial,
-                with_payload=True
-            )
-            candidate_chunks = [p.payload for p in res.points if p.payload]
-        except Exception as e:
+        if query_vector is not None:
             try:
                 res = self.qdrant_client.query_points(
                     collection_name=self.collection_name,
                     query=query_vector,
+                    query_filter=search_filter,
                     limit=top_k_initial,
                     with_payload=True
                 )
                 candidate_chunks = [p.payload for p in res.points if p.payload]
-            except Exception as e2:
-                print(f"[RAG] Qdrant query_points fallback: {e2}")
+            except Exception:
+                try:
+                    res = self.qdrant_client.query_points(
+                        collection_name=self.collection_name,
+                        query=query_vector,
+                        limit=top_k_initial,
+                        with_payload=True
+                    )
+                    candidate_chunks = [p.payload for p in res.points if p.payload]
+                except Exception as e2:
+                    print(f"[RAG] Qdrant query_points fallback: {e2}")
 
         if not candidate_chunks:
-            candidate_chunks = KNOWLEDGE_CHUNKS_DATA[:top_k_initial]
+            # BM25 lexical fallback filtered by stage when embedder/Qdrant is unavailable
+            stage_pool = [
+                c for c in KNOWLEDGE_CHUNKS_DATA
+                if c.get("stage") in (detected_stage, "all")
+            ] or KNOWLEDGE_CHUNKS_DATA
+            docs = [f"{c.get('title', '')}. {c.get('content', '')}" for c in stage_pool]
+            scores = bm25_scores(query, docs)
+            ranked_idx = sorted(range(len(stage_pool)), key=lambda i: scores[i], reverse=True)
+            candidate_chunks = [stage_pool[i] for i in ranked_idx[:top_k_initial]]
 
-        # ── Cross-Encoder Precision Reranker (bge-reranker logic) ──
-        def rerank_score(chunk):
-            content_lower = (chunk.get("title", "") + " " + chunk.get("content", "")).lower()
-            query_words = [w for w in re.findall(r"\w+", query.lower()) if len(w) > 3]
-            overlap = sum(1 for w in query_words if w in content_lower)
-            return overlap
-
-        sorted_candidates = sorted(candidate_chunks, key=rerank_score, reverse=True)
+        # ── Hybrid Cross-Encoder + BM25 + RRF Reranker ──
+        sorted_candidates = hybrid_rerank(
+            query=query,
+            candidates=candidate_chunks,
+            top_k=len(candidate_chunks),
+            text_fn=lambda c: f"{c.get('title', '')}. {c.get('content', '')}",
+            id_fn=lambda c: c.get("doc_id") or c.get("id") or c.get("title"),
+        )
 
         selected = []
         categories_needed = ["cbt_framework", "stage_attrition", "alumni_precedent"]

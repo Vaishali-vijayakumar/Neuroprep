@@ -117,6 +117,9 @@ export default function SidePanel({
     faceDetected    = false,
     stressScore     = 22,
     headPose        = 'forward',
+    gazeDirection   = 'center',
+    isLookingAwayFromScreen = false,
+    gazeViolations  = 0,
     isLookingDown   = false,
     eyeContact      = 92,
     blinkRate       = 14,
@@ -469,7 +472,7 @@ export default function SidePanel({
             {/* Gaze / Head Pose Badge */}
             <div style={{ marginTop: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               {[
-                { label: `Gaze: ${headPose}`, ok: headPose === 'forward' },
+                { label: `Gaze: ${isLookingAwayFromScreen ? `OFF (${gazeDirection.toUpperCase()})` : headPose}`, ok: headPose === 'forward' && !isLookingAwayFromScreen },
                 { label: `Face: ${faceDetected ? 'Detected' : 'Lost'}`, ok: faceDetected },
                 { label: `Blinks: ${blinkRate}/min`, ok: blinkRate >= 8 && blinkRate <= 22 },
               ].map(({ label, ok }) => (
@@ -486,12 +489,18 @@ export default function SidePanel({
           </div>
 
           {/* ── PROCTORING ALERTS ── */}
-          {(tabSwitchCount > 0 || phoneAlerts > 0) && (
+          {(tabSwitchCount > 0 || phoneAlerts > 0 || gazeViolations > 0) && (
             <div style={{ padding: '12px 16px', borderBottom: `1px solid ${BORDER}` }}>
               <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#DC2626', textTransform: 'uppercase',
                 letterSpacing: '0.5px', display: 'block', marginBottom: '8px' }}>
                 🚨 Proctoring Alerts
               </span>
+              {gazeViolations > 0 && (
+                <div style={{ padding: '7px 10px', backgroundColor: '#FFF7ED', border: '1px solid #FDBA74',
+                  borderRadius: '6px', marginBottom: '6px', fontSize: '11px', fontWeight: 700, color: '#9A3412' }}>
+                  👀 Off-Screen Gaze × {gazeViolations}
+                </div>
+              )}
               {tabSwitchCount > 0 && (
                 <div style={{ padding: '7px 10px', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5',
                   borderRadius: '6px', marginBottom: '6px', fontSize: '11px', fontWeight: 700, color: '#991B1B' }}>

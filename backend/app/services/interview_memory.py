@@ -10,11 +10,58 @@ Level 4 — Concept Coverage Graph    : knowledge_graph {topic→subtopic→conc
 """
 import uuid
 import re
+import os
+import json
+import logging
 from datetime import datetime
 from typing import Any, Optional
 
-# Global in-memory store: session_id → session_data
+logger = logging.getLogger(__name__)
+
+# Global in-memory store/cache: session_id -> session_data
 _sessions: dict[str, dict] = {}
+_redis_client = None
+_redis_checked = False
+_SESSION_TTL_SECONDS = 86400  # 24 hours
+
+
+def _get_redis():
+    global _redis_client, _redis_checked
+    if _redis_checked:
+        return _redis_client
+    _redis_checked = True
+    redis_url = os.getenv("REDIS_URL", "").strip()
+    if not redis_url:
+        return None
+    try:
+        import redis
+        client = redis.from_url(redis_url, decode_responses=True, socket_timeout=2.0)
+        client.ping()
+        _redis_client = client
+        logger.info("[InterviewMemory] Connected to Redis for session persistence")
+    except Exception as e:
+        logger.warning(f"[InterviewMemory] Redis unavailable ({e}), using in-memory store")
+        _redis_client = None
+    return _redis_client
+
+
+def _json_default(obj: Any):
+    if hasattr(obj, "tolist"):
+        return obj.tolist()
+    raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
+
+
+def _persist_session(session_id: str) -> None:
+    sess = _sessions.get(session_id)
+    if sess is None:
+        return
+    r = _get_redis()
+    if r is None:
+        return
+    try:
+        r.setex(f"interview_session:{session_id}", _SESSION_TTL_SECONDS, json.dumps(sess, default=_json_default))
+    except Exception as e:
+        logger.warning(f"[InterviewMemory] Redis save error for {session_id}: {e}")
 
 
 def _slugify(text: str) -> str:
@@ -64,69 +111,95 @@ def create_session(config: dict) -> str:
         "weak_topics":    [],
         "last_stress":    0,
     }
+    _persist_session(session_id)
     return session_id
 
 
 def get_session(session_id: str) -> Optional[dict]:
-    return _sessions.get(session_id)
+    sess = _sessions.get(session_id)
+    if sess is not None:
+        return sess
+    r = _get_redis()
+    if r is not None:
+        try:
+            raw = r.get(f"interview_session:{session_id}")
+            if raw:
+                sess = json.loads(raw)
+                _sessions[session_id] = sess
+                return sess
+        except Exception as e:
+            logger.warning(f"[InterviewMemory] Redis load error for {session_id}: {e}")
+    return None
 
 
 def update_session(session_id: str, updates: dict) -> None:
-    if session_id in _sessions:
-        _sessions[session_id].update(updates)
+    sess = get_session(session_id)
+    if sess is not None:
+        sess.update(updates)
+        _persist_session(session_id)
 
 
 # ── Message / Conversation ─────────────────────────────────────────────────────
 
 def append_message(session_id: str, role: str, text: str) -> None:
-    if session_id in _sessions:
-        _sessions[session_id]["conversation"].append({
+    sess = get_session(session_id)
+    if sess is not None:
+        sess["conversation"].append({
             "role":      role,
             "text":      text,
             "timestamp": datetime.utcnow().isoformat(),
         })
+        _persist_session(session_id)
 
 
 def append_telemetry(session_id: str, snapshot: dict) -> None:
-    if session_id in _sessions:
-        _sessions[session_id]["telemetry"].append({
+    sess = get_session(session_id)
+    if sess is not None:
+        sess["telemetry"].append({
             **snapshot,
             "timestamp": datetime.utcnow().isoformat(),
         })
+        _persist_session(session_id)
 
 
 def append_rubric(session_id: str, rubric: dict) -> None:
-    if session_id in _sessions:
-        _sessions[session_id]["rubric_scores"].append(rubric)
+    sess = get_session(session_id)
+    if sess is not None:
+        sess["rubric_scores"].append(rubric)
+        _persist_session(session_id)
 
 
 def record_answer(session_id: str, question: str, answer: str) -> None:
-    if session_id in _sessions:
-        _sessions[session_id]["answers"].append({
+    sess = get_session(session_id)
+    if sess is not None:
+        sess["answers"].append({
             "question":  question,
             "answer":    answer,
             "timestamp": datetime.utcnow().isoformat(),
         })
-        _sessions[session_id]["question_count"] += 1
+        sess["question_count"] += 1
+        _persist_session(session_id)
 
 
 def get_conversation_history(session_id: str) -> list:
-    sess = _sessions.get(session_id)
+    sess = get_session(session_id)
     return sess["conversation"] if sess else []
 
 
 def get_all_answers(session_id: str) -> list:
-    sess = _sessions.get(session_id)
+    sess = get_session(session_id)
     return sess["answers"] if sess else []
 
 
 def append_audio_analysis(session_id: str, result: dict) -> None:
     """Store Whisper+RoBERTa+Librosa audio analysis result for this chunk."""
-    if session_id in _sessions:
-        _sessions[session_id]["audio_analyses"].append({
+    sess = get_session(session_id)
+    if sess is not None:
+        sess["audio_analyses"].append({
             **result,
             "timestamp": datetime.utcnow().isoformat(),
         })
+        _persist_session(session_id)
 
 
 # ── Level 1 & 2: Question Record Registry ─────────────────────────────────────
@@ -138,10 +211,9 @@ def record_question_metadata(session_id: str, record: dict) -> None:
       turn_number, question_text, topic, subtopic, concept,
       cognitive_dimension, difficulty, embedding (list|None), concepts_tested
     """
-    if session_id not in _sessions:
+    sess = get_session(session_id)
+    if sess is None:
         return
-
-    sess = _sessions[session_id]
 
     # Store the record
     sess["question_records"].append({
@@ -183,14 +255,16 @@ def record_question_metadata(session_id: str, record: dict) -> None:
         c_slug = _slugify(concept)
         sess["concept_counts"][c_slug] = sess["concept_counts"].get(c_slug, 0) + 1
 
+    _persist_session(session_id)
+
 
 def get_question_records(session_id: str) -> list:
-    sess = _sessions.get(session_id)
+    sess = get_session(session_id)
     return sess.get("question_records", []) if sess else []
 
 
 def get_knowledge_graph(session_id: str) -> dict:
-    sess = _sessions.get(session_id)
+    sess = get_session(session_id)
     return sess.get("knowledge_graph", {}) if sess else {}
 
 
@@ -206,10 +280,9 @@ def update_concept_mastery(session_id: str, rubric: dict) -> None:
       overall (int), topics_demonstrated_well (list), topics_struggled_with (list),
       concepts_tested (list), cognitive_dimension_assessed (str)
     """
-    if session_id not in _sessions:
+    sess = get_session(session_id)
+    if sess is None:
         return
-
-    sess  = _sessions[session_id]
     graph = sess["knowledge_graph"]
     score = rubric.get("overall", 70)
 
@@ -241,26 +314,29 @@ def update_concept_mastery(session_id: str, rubric: dict) -> None:
 
     sess["strong_topics"] = merged_strong
     sess["weak_topics"]   = merged_weak
+    _persist_session(session_id)
 
 
 # ── Getters for Blueprint Engine ──────────────────────────────────────────────
 
 def get_concept_counts(session_id: str) -> dict:
-    sess = _sessions.get(session_id)
+    sess = get_session(session_id)
     return sess.get("concept_counts", {}) if sess else {}
 
 
 def get_topic_turn_counts(session_id: str) -> dict:
-    sess = _sessions.get(session_id)
+    sess = get_session(session_id)
     return sess.get("topic_turn_counts", {}) if sess else {}
 
 
 # ── Session Lifecycle ─────────────────────────────────────────────────────────
 
 def end_session(session_id: str) -> None:
-    if session_id in _sessions:
-        _sessions[session_id]["status"]   = "ended"
-        _sessions[session_id]["ended_at"] = datetime.utcnow().isoformat()
+    sess = get_session(session_id)
+    if sess is not None:
+        sess["status"]   = "ended"
+        sess["ended_at"] = datetime.utcnow().isoformat()
+        _persist_session(session_id)
 
 
 def all_sessions() -> list:

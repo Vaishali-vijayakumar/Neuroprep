@@ -14,6 +14,7 @@ from qdrant_client import QdrantClient
 from qdrant_client.models import Filter, FieldCondition, MatchValue
 
 from app.knowledge.curated_chunks import CURATED_KNOWLEDGE_CHUNKS
+from app.knowledge.rag_utils import bm25_scores, hybrid_rerank
 from app.knowledge.ingest import (
     COLLECTION_NAME,
     get_qdrant_client,
@@ -30,10 +31,10 @@ class KnowledgeRetrievalService:
         if not self._initialized:
             try:
                 self.client = get_qdrant_client()
-                # Check if collection exists and has points
+                # Check if collection exists and has all curated chunks
                 existing = [c.name for c in self.client.get_collections().collections]
-                if COLLECTION_NAME not in existing or self.client.count(COLLECTION_NAME).count == 0:
-                    print("[Pivot RAG] Seeding collection on initialization...")
+                if COLLECTION_NAME not in existing or self.client.count(COLLECTION_NAME).count < len(CURATED_KNOWLEDGE_CHUNKS):
+                    print("[Pivot RAG] Seeding/updating collection on initialization...")
                     ingest_knowledge_base(self.client)
                 self._initialized = True
             except Exception as e:
@@ -72,85 +73,69 @@ class KnowledgeRetrievalService:
         if self.client and self._initialized:
             try:
                 query_vector = compute_chunk_embedding(query_clean)
+                if query_vector is not None:
+                    search_filter = None
+                    # Apply filter only if confidence is high (>= 0.70)
+                    if category and confidence >= 0.70:
+                        search_filter = Filter(
+                            should=[
+                                FieldCondition(key="category", match=MatchValue(value=category))
+                            ]
+                        )
 
-                search_filter = None
-                # Apply filter only if confidence is high (>= 0.70)
-                if category and confidence >= 0.70:
-                    search_filter = Filter(
-                        should=[
-                            FieldCondition(key="category", match=MatchValue(value=category))
-                        ]
-                    )
-
-                results = self.client.query_points(
-                    collection_name=COLLECTION_NAME,
-                    query=query_vector,
-                    query_filter=search_filter,
-                    limit=top_k * 2,
-                    with_payload=True
-                )
-
-                candidates = [p.payload for p in results.points if p.payload]
-
-                # If filtered search yielded fewer than 2 results, run broad query
-                if len(candidates) < 2 and search_filter is not None:
-                    broad_results = self.client.query_points(
+                    results = self.client.query_points(
                         collection_name=COLLECTION_NAME,
                         query=query_vector,
+                        query_filter=search_filter,
                         limit=top_k * 2,
                         with_payload=True
                     )
-                    candidates = [p.payload for p in broad_results.points if p.payload]
+
+                    candidates = [p.payload for p in results.points if p.payload]
+
+                    # If filtered search yielded fewer than 2 results, run broad query
+                    if len(candidates) < 2 and search_filter is not None:
+                        broad_results = self.client.query_points(
+                            collection_name=COLLECTION_NAME,
+                            query=query_vector,
+                            limit=top_k * 2,
+                            with_payload=True
+                        )
+                        candidates = [p.payload for p in broad_results.points if p.payload]
             except Exception as e:
-                print(f"[Pivot RAG] Qdrant query note: {e}, falling back to semantic keyword search")
+                print(f"[Pivot RAG] Qdrant query note: {e}, falling back to BM25 lexical search")
                 candidates = []
 
-        # Fallback to local curated chunk keyword matching if Qdrant search returned nothing
+        # Fallback to BM25 lexical search over curated chunks if Qdrant/embedder unavailable
         if not candidates:
-            candidates = self._keyword_search_fallback(query_clean, category)
+            candidates = self._bm25_search_fallback(query_clean, category, limit=top_k * 3)
 
-        # Rerank and select top diverse chunks
+        # Hybrid Rerank (CrossEncoder + BM25 + RRF) and select top diverse chunks
         ranked = self._rerank(query_clean, candidates, top_k)
         return ranked
 
     def _rerank(self, query: str, candidates: List[Dict[str, Any]], top_k: int) -> List[Dict[str, Any]]:
-        """Precision reranker scoring chunk content against query words."""
-        query_words = set(re.findall(r"\w+", query.lower()))
+        """Hybrid Cross-Encoder + BM25 + RRF reranker."""
+        return hybrid_rerank(
+            query=query,
+            candidates=candidates,
+            top_k=top_k,
+            text_fn=lambda c: f"{c.get('title', '')}. {c.get('text', '')}",
+            id_fn=lambda c: c.get("id") or c.get("title"),
+        )
 
-        def score_chunk(c: Dict[str, Any]) -> int:
-            content = (c.get("title", "") + " " + c.get("text", "")).lower()
-            overlap = sum(1 for w in query_words if len(w) > 3 and w in content)
-            return overlap
+    def _bm25_search_fallback(self, query: str, category: Optional[str], limit: int = 8) -> List[Dict[str, Any]]:
+        """BM25 lexical fallback over curated chunks when vector search is unavailable."""
+        pool = CURATED_KNOWLEDGE_CHUNKS
+        if category:
+            cat_pool = [c for c in CURATED_KNOWLEDGE_CHUNKS if c.get("category") == category]
+            if len(cat_pool) >= 2:
+                pool = cat_pool
 
-        sorted_chunks = sorted(candidates, key=score_chunk, reverse=True)
-
-        # Deduplicate by id while maintaining top order
-        seen_ids = set()
-        final_list = []
-        for c in sorted_chunks:
-            cid = c.get("id")
-            if cid not in seen_ids:
-                seen_ids.add(cid)
-                final_list.append(c)
-                if len(final_list) >= top_k:
-                    break
-
-        return final_list
-
-    def _keyword_search_fallback(self, query: str, category: Optional[str]) -> List[Dict[str, Any]]:
-        """Transparent, deterministic keyword fallback over curated chunks."""
-        query_words = set(re.findall(r"\w+", query.lower()))
-        matched = []
-
-        for chunk in CURATED_KNOWLEDGE_CHUNKS:
-            text = (chunk["title"] + " " + chunk["text"]).lower()
-            hits = sum(1 for w in query_words if len(w) > 3 and w in text)
-            if hits > 0 or (category and chunk.get("category") == category):
-                matched.append(chunk)
-
-        if not matched:
-            matched = CURATED_KNOWLEDGE_CHUNKS[:3]
-
-        return matched
+        docs = [f"{c.get('title', '')}. {c.get('text', '')}" for c in pool]
+        scores = bm25_scores(query, docs)
+        ranked_idx = sorted(range(len(pool)), key=lambda i: scores[i], reverse=True)
+        matched = [pool[i] for i in ranked_idx[:limit] if scores[i] > 0]
+        return matched if matched else pool[:min(limit, len(pool))]
 
 knowledge_retriever = KnowledgeRetrievalService()

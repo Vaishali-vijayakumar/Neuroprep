@@ -1,9 +1,10 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from typing import List, Dict, Any, Optional
-from app.services.youtube_rag_service import search_youtube_video_rag
-from app.services.pdf_rag_service import search_pdf_rag
+from app.services.youtube_rag_service import search_youtube_video_rag, query_video_transcript_rag
+from app.services.pdf_rag_service import search_pdf_rag, query_pdf_content
 from app.services.web_rag_service import search_web_rag, fetch_document_content, fetch_google_suggestions
+from app.knowledge.interview_benchmarks import benchmark_rag
 
 router = APIRouter(tags=["Video, PDF & Web RAG Engine"])
 
@@ -156,4 +157,44 @@ async def fetch_document_post(request: FetchDocRequest):
         return fetch_document_content(request.url)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Document retrieval failed: {str(e)}")
+
+
+class PdfContentQueryRequest(BaseModel):
+    pdf_url: str = Field(..., description="Direct URL to a PDF document")
+    query: str = Field(..., description="Question or topic to retrieve from the PDF")
+    top_k: Optional[int] = Field(4, description="Number of passages to return")
+
+
+@router.post("/query-pdf")
+async def query_pdf_endpoint(request: PdfContentQueryRequest):
+    if not request.pdf_url.strip() or not request.query.strip():
+        raise HTTPException(status_code=400, detail="pdf_url and query cannot be empty")
+    return query_pdf_content(request.pdf_url, request.query, top_k=request.top_k or 4)
+
+
+class VideoTranscriptQueryRequest(BaseModel):
+    video_id: str = Field(..., description="11-character YouTube video ID")
+    query: str = Field(..., description="Question or topic to locate in the video transcript")
+    top_k: Optional[int] = Field(4, description="Number of timestamped segments to return")
+
+
+@router.post("/query-video-transcript")
+async def query_video_transcript_endpoint(request: VideoTranscriptQueryRequest):
+    if not request.video_id.strip() or not request.query.strip():
+        raise HTTPException(status_code=400, detail="video_id and query cannot be empty")
+    return query_video_transcript_rag(request.video_id, request.query, top_k=request.top_k or 4)
+
+
+class BenchmarkSearchRequest(BaseModel):
+    question: str = Field(..., description="Interview question to retrieve ground-truth rubric for")
+    domain: Optional[str] = Field(None, description="Optional domain filter: oop, dbms, os, networks, dsa, system_design, behavioral")
+    top_k: Optional[int] = Field(2, description="Number of benchmark rubrics to return")
+
+
+@router.post("/search-benchmark")
+async def search_benchmark_endpoint(request: BenchmarkSearchRequest):
+    if not request.question.strip():
+        raise HTTPException(status_code=400, detail="question cannot be empty")
+    matches = benchmark_rag.search_benchmark(request.question, domain=request.domain, top_k=request.top_k or 2)
+    return {"question": request.question, "benchmarks": matches}
 

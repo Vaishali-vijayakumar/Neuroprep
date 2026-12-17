@@ -1078,7 +1078,9 @@ export default function InterviewRoom() {
     phoneIncidentLogs: faceTelemetry.phoneIncidentLogs || [],
     distractionScore: faceTelemetry.phoneDistractionScore || ((faceTelemetry.phoneAlerts || 0) * 25),
     integrityVerdict: (faceTelemetry.phoneAlerts || 0) === 0 ? 'CLEAN' : ((faceTelemetry.phoneAlerts || 0) <= 2 ? 'ADVISORY' : 'FLAGGED'),
-    proctoringFlag: (tabSwitchCount > 2 || (faceTelemetry.phoneAlerts || 0) > 0) ? 'FLAGGED' : 'CLEAN',
+    gazeViolationsCount: faceTelemetry.gazeViolations || 0,
+    gazeIncidentLogs: faceTelemetry.gazeIncidentLogs || [],
+    proctoringFlag: (tabSwitchCount > 2 || (faceTelemetry.phoneAlerts || 0) > 0 || (faceTelemetry.gazeViolations || 0) >= 3) ? 'FLAGGED' : 'CLEAN',
     grade: engineReport.grade || (avgScore >= 92 ? 'A+' : avgScore >= 85 ? 'A' : avgScore >= 78 ? 'B+' : avgScore >= 70 ? 'B' : avgScore >= 60 ? 'C' : 'D'),
     hire_recommendation: engineReport.hire_recommendation || (avgScore >= 88 ? 'Strong Yes — High Potential' : avgScore >= 75 ? 'Yes — Ready for Next Round' : avgScore >= 50 ? 'Consider — With Focus on Weak Areas' : 'No — Needs Preparation'),
     skillScores: engineReport.skillScores || {},
@@ -1094,7 +1096,7 @@ export default function InterviewRoom() {
     eye_gaze_label: (faceTelemetry.eyeContact || 92) >= 75 ? 'Optimal & Confident' : 'Moderate Gaze',
     blink_rate_avg: faceTelemetry.blinkRate || 16,
     head_pose_stability: faceTelemetry.headPose === 'forward' ? 'Stable Forward Focus' : 'Moderate Movement',
-    proctor_flags: tabSwitchCount + (faceTelemetry.phoneAlerts || 0),
+    proctor_flags: tabSwitchCount + (faceTelemetry.phoneAlerts || 0) + (faceTelemetry.gazeViolations || 0),
     speaking_speed: audioMetrics.wpm > 0 ? `${audioMetrics.wpm} WPM` : '142 WPM (Optimal)',
     filler_word_count: vocalAnalysis?.fillerCount || 2,
     silence_duration_sec: 1.8,
@@ -1592,6 +1594,46 @@ return (
               Violation #{faceTelemetry.phoneAlerts || 1} Logged
             </span>
           </div>
+        </div>
+      )}
+
+      {/* High-Visibility Off-Screen Eye Gaze Proctoring Alert */}
+      {faceTelemetry.isLookingAwayFromScreen && !faceTelemetry.phoneReadingDetected && (
+        <div style={{
+          backgroundColor: '#FEF2F2',
+          border: '2px solid #F97316',
+          borderRadius: '12px',
+          padding: '10px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          boxShadow: '0 4px 16px rgba(249, 115, 22, 0.18)',
+          animation: 'bubbleFloatIn 0.25s ease'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '20px' }}>👀</span>
+            <div>
+              <div style={{ fontSize: '13px', fontWeight: 800, color: '#9A3412' }}>
+                EYES OFF SCREEN DETECTED ({String(faceTelemetry.gazeDirection || 'away').toUpperCase()})
+              </div>
+              <div style={{ fontSize: '11.5px', color: '#C2410C', marginTop: '1px', fontWeight: 600 }}>
+                Please keep your eyes focused on the screen ({faceTelemetry.gazeAwaySeconds || 0}s off-screen). Looking away is logged by proctoring.
+              </div>
+            </div>
+          </div>
+          <span style={{
+            fontSize: '11px',
+            fontWeight: 800,
+            backgroundColor: '#FFEDD5',
+            color: '#9A3412',
+            padding: '4px 9px',
+            borderRadius: '6px',
+            border: '1px solid #FDBA74',
+            flexShrink: 0
+          }}>
+            Gaze Flags: {faceTelemetry.gazeViolations || 0}
+          </span>
         </div>
       )}
 

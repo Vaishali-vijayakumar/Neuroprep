@@ -605,11 +605,329 @@ def _discover_semantic_scholar_pdfs(query: str, limit: int = 6) -> List[Dict[str
     return results
 
 
+def _discover_serper_pdfs(query: str, limit: int = 6) -> List[Dict[str, Any]]:
+    """Google Search PDF results via Serper.dev (when SERPER_API_KEY is set)."""
+    api_key = os.getenv("SERPER_API_KEY", "").strip()
+    if not api_key:
+        return []
+    results: List[Dict[str, Any]] = []
+    try:
+        with httpx.Client(timeout=3.5) as client:
+            resp = client.post(
+                "https://google.serper.dev/search",
+                headers={"X-API-KEY": api_key, "Content-Type": "application/json"},
+                json={"q": f"{query} filetype:pdf", "num": limit * 2},
+            )
+            if resp.status_code != 200:
+                return []
+            for idx, it in enumerate(resp.json().get("organic", [])):
+                link = (it.get("link") or "").strip()
+                if not link or not _is_direct_pdf_url(link):
+                    continue
+                domain = _extract_domain(link)
+                results.append({
+                    "pdf_id": f"serper-{idx}",
+                    "pdf_title": (it.get("title") or query).strip(),
+                    "category": "🎓 Google University PDF" if (".edu" in domain or ".ac." in domain) else "📄 Google Direct PDF",
+                    "doc_format": "Direct PDF",
+                    "domain": domain,
+                    "author": domain,
+                    "pages": "Google PDF",
+                    "rating": "4.9 ★ (Google)",
+                    "downloads": "Direct PDF Download",
+                    "description_snippet": (it.get("snippet") or f"Google PDF result for {query}.").strip(),
+                    "view_url": link,
+                    "download_url": link,
+                    "is_ppt": False,
+                    "is_pdf": True,
+                })
+                if len(results) >= limit:
+                    break
+    except Exception as e:
+        print("Serper PDF discovery note:", e)
+    return results
+
+
+def _discover_brave_pdfs(query: str, limit: int = 6) -> List[Dict[str, Any]]:
+    """Brave Search API PDF results (when BRAVE_SEARCH_API_KEY is set)."""
+    api_key = os.getenv("BRAVE_SEARCH_API_KEY", "").strip()
+    if not api_key:
+        return []
+    results: List[Dict[str, Any]] = []
+    try:
+        with httpx.Client(timeout=3.5) as client:
+            resp = client.get(
+                "https://api.search.brave.com/res/v1/web/search",
+                headers={"Accept": "application/json", "X-Subscription-Token": api_key},
+                params={"q": f"{query} filetype:pdf", "count": limit * 2},
+            )
+            if resp.status_code != 200:
+                return []
+            for idx, it in enumerate(resp.json().get("web", {}).get("results", [])):
+                link = (it.get("url") or "").strip()
+                if not link or not _is_direct_pdf_url(link):
+                    continue
+                domain = _extract_domain(link)
+                results.append({
+                    "pdf_id": f"brave-{idx}",
+                    "pdf_title": (it.get("title") or query).strip(),
+                    "category": "🎓 University PDF" if (".edu" in domain or ".ac." in domain) else "📄 Brave Direct PDF",
+                    "doc_format": "Direct PDF",
+                    "domain": domain,
+                    "author": domain,
+                    "pages": "Direct PDF",
+                    "rating": "4.8 ★ (Brave)",
+                    "downloads": "Direct PDF Download",
+                    "description_snippet": (it.get("description") or f"Direct PDF covering {query}.").strip(),
+                    "view_url": link,
+                    "download_url": link,
+                    "is_ppt": False,
+                    "is_pdf": True,
+                })
+                if len(results) >= limit:
+                    break
+    except Exception as e:
+        print("Brave PDF discovery note:", e)
+    return results
+
+
+def _discover_searxng_pdfs(query: str, limit: int = 6) -> List[Dict[str, Any]]:
+    """Zero-key SearXNG JSON meta-search (uses SEARXNG_URL if configured)."""
+    base_url = os.getenv("SEARXNG_URL", "").strip().rstrip("/")
+    if not base_url:
+        return []
+    results: List[Dict[str, Any]] = []
+    try:
+        with httpx.Client(timeout=3.5) as client:
+            resp = client.get(
+                f"{base_url}/search",
+                params={"q": f"{query} filetype:pdf", "format": "json"},
+            )
+            if resp.status_code != 200:
+                return []
+            for idx, it in enumerate(resp.json().get("results", [])):
+                link = (it.get("url") or "").strip()
+                if not link or not _is_direct_pdf_url(link):
+                    continue
+                domain = _extract_domain(link)
+                results.append({
+                    "pdf_id": f"searx-{idx}",
+                    "pdf_title": (it.get("title") or query).strip(),
+                    "category": "🎓 Meta-Search PDF" if (".edu" in domain or ".ac." in domain) else "📄 SearXNG Direct PDF",
+                    "doc_format": "Direct PDF",
+                    "domain": domain,
+                    "author": domain,
+                    "pages": "Direct PDF",
+                    "rating": "4.8 ★",
+                    "downloads": "Direct PDF Download",
+                    "description_snippet": (it.get("content") or f"Direct PDF covering {query}.").strip(),
+                    "view_url": link,
+                    "download_url": link,
+                    "is_ppt": False,
+                    "is_pdf": True,
+                })
+                if len(results) >= limit:
+                    break
+    except Exception as e:
+        print("SearXNG PDF discovery note:", e)
+    return results
+
+
+def _discover_github_pdfs(query: str, limit: int = 4) -> List[Dict[str, Any]]:
+    """Finds study/cheat-sheet PDFs on GitHub (uses GITHUB_TOKEN for code search if set)."""
+    token = os.getenv("GITHUB_TOKEN", "").strip()
+    if not token:
+        return []
+    results: List[Dict[str, Any]] = []
+    try:
+        with httpx.Client(timeout=3.5) as client:
+            resp = client.get(
+                "https://api.github.com/search/code",
+                headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+                params={"q": f"{query} extension:pdf", "per_page": limit * 2},
+            )
+            if resp.status_code != 200:
+                return []
+            for idx, it in enumerate(resp.json().get("items", [])):
+                html_url = (it.get("html_url") or "").strip()
+                if not html_url:
+                    continue
+                raw_url = html_url.replace("https://github.com/", "https://raw.githubusercontent.com/").replace("/blob/", "/")
+                repo = it.get("repository", {}).get("full_name", "github.com")
+                results.append({
+                    "pdf_id": f"ghpdf-{idx}",
+                    "pdf_title": f"{it.get('name', query)} ({repo})",
+                    "category": "📝 GitHub Study PDF",
+                    "doc_format": "Direct PDF",
+                    "domain": "raw.githubusercontent.com",
+                    "author": repo,
+                    "pages": "GitHub PDF",
+                    "rating": "4.9 ★ (GitHub)",
+                    "downloads": "Direct Raw PDF",
+                    "description_snippet": f"Study/cheat-sheet PDF '{it.get('path', '')}' from repository {repo}.",
+                    "view_url": raw_url,
+                    "download_url": raw_url,
+                    "is_ppt": False,
+                    "is_pdf": True,
+                })
+                if len(results) >= limit:
+                    break
+    except Exception as e:
+        print("GitHub PDF discovery note:", e)
+    return results
+
+
+def _discover_core_pdfs(query: str, limit: int = 4) -> List[Dict[str, Any]]:
+    """CORE API open-access university repository PDFs (optional CORE_API_KEY)."""
+    results: List[Dict[str, Any]] = []
+    headers = {}
+    api_key = os.getenv("CORE_API_KEY", "").strip()
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    try:
+        with httpx.Client(timeout=3.5, headers=headers) as client:
+            resp = client.get(
+                "https://api.core.ac.uk/v3/search/works",
+                params={"q": query, "limit": limit * 2},
+            )
+            if resp.status_code != 200:
+                return []
+            for idx, w in enumerate(resp.json().get("results", [])):
+                pdf_url = (w.get("downloadUrl") or "").strip()
+                if not pdf_url or not pdf_url.startswith("http"):
+                    continue
+                domain = _extract_domain(pdf_url)
+                results.append({
+                    "pdf_id": f"core-{idx}",
+                    "pdf_title": (w.get("title") or query).strip(),
+                    "category": "🏛️ CORE University PDF",
+                    "doc_format": "Direct PDF",
+                    "domain": domain,
+                    "author": domain,
+                    "pages": f"{w.get('yearPublished', 'PDF')} • Open Access",
+                    "rating": "4.8 ★ (CORE)",
+                    "downloads": "Direct PDF Download",
+                    "description_snippet": (w.get("abstract") or f"University repository PDF on {query}.")[:260],
+                    "view_url": pdf_url,
+                    "download_url": pdf_url,
+                    "is_ppt": False,
+                    "is_pdf": True,
+                })
+                if len(results) >= limit:
+                    break
+    except Exception as e:
+        print("CORE PDF discovery note:", e)
+    return results
+
+
+def _discover_doab_pdfs(query: str, limit: int = 4) -> List[Dict[str, Any]]:
+    """Directory of Open Access Books (DOAB) zero-key textbook PDF search."""
+    results: List[Dict[str, Any]] = []
+    try:
+        with httpx.Client(timeout=3.5) as client:
+            resp = client.get(
+                "https://directory.doabooks.org/rest/search",
+                headers={"Accept": "application/json"},
+                params={"query": query, "expand": "bitstreams", "limit": limit * 2},
+            )
+            if resp.status_code != 200:
+                return []
+            items = resp.json() if isinstance(resp.json(), list) else resp.json().get("items", [])
+            for idx, b in enumerate(items):
+                pdf_url = None
+                for bs in b.get("bitstreams", []):
+                    if bs.get("mimeType") == "application/pdf" or str(bs.get("name", "")).lower().endswith(".pdf"):
+                        retrieve = bs.get("retrieveLink") or ""
+                        if retrieve.startswith("/"):
+                            pdf_url = f"https://directory.doabooks.org{retrieve}"
+                        elif retrieve.startswith("http"):
+                            pdf_url = retrieve
+                        break
+                if not pdf_url:
+                    continue
+                results.append({
+                    "pdf_id": f"doab-{idx}",
+                    "pdf_title": (b.get("name") or query).strip(),
+                    "category": "📖 DOAB Open-Access Textbook PDF",
+                    "doc_format": "Direct Book PDF",
+                    "domain": "directory.doabooks.org",
+                    "author": "DOAB Academic Press",
+                    "pages": "Full Textbook PDF",
+                    "rating": "4.9 ★ (DOAB)",
+                    "downloads": "Direct Book PDF",
+                    "description_snippet": f"Open-access academic textbook on {query} from Directory of Open Access Books.",
+                    "view_url": pdf_url,
+                    "download_url": pdf_url,
+                    "is_ppt": False,
+                    "is_pdf": True,
+                })
+                if len(results) >= limit:
+                    break
+    except Exception as e:
+        print("DOAB PDF discovery note:", e)
+    return results
+
+
+def _discover_wayback_edu_pdfs(query: str, limit: int = 4) -> List[Dict[str, Any]]:
+    """Queries Wayback CDX API for archived university .edu PDFs matching query keywords."""
+    results: List[Dict[str, Any]] = []
+    tokens = [t for t in re.findall(r"[a-zA-Z0-9]+", (query or "").lower()) if len(t) >= 3]
+    if not tokens:
+        return []
+    key_tok = max(tokens, key=len)
+    try:
+        with httpx.Client(timeout=4.0) as client:
+            resp = client.get(
+                "https://web.archive.org/cdx/search/cdx",
+                params={
+                    "url": f"*.edu/*{key_tok}*.pdf",
+                    "output": "json",
+                    "fl": "original,timestamp",
+                    "filter": ["statuscode:200", "mimetype:application/pdf"],
+                    "collapse": "urlkey",
+                    "limit": limit * 3,
+                },
+            )
+            if resp.status_code != 200:
+                return []
+            rows = resp.json()
+            if not isinstance(rows, list) or len(rows) <= 1:
+                return []
+            for idx, row in enumerate(rows[1:]):
+                orig_url = row[0]
+                if not orig_url.startswith("http"):
+                    continue
+                domain = _extract_domain(orig_url)
+                fname = urllib.parse.unquote(orig_url.split("/")[-1]).replace(".pdf", "").replace("_", " ").replace("-", " ")
+                results.append({
+                    "pdf_id": f"wayback-{idx}",
+                    "pdf_title": fname.title() or f"{query} (.edu PDF)",
+                    "category": "🎓 University .edu PDF",
+                    "doc_format": "Direct PDF",
+                    "domain": domain,
+                    "author": domain,
+                    "pages": "University PDF",
+                    "rating": "4.8 ★ (.edu)",
+                    "downloads": "Direct .edu PDF",
+                    "description_snippet": f"University lecture/course PDF on {query} from {domain}.",
+                    "view_url": orig_url,
+                    "download_url": orig_url,
+                    "is_ppt": False,
+                    "is_pdf": True,
+                })
+                if len(results) >= limit:
+                    break
+    except Exception as e:
+        print("Wayback .edu PDF discovery note:", e)
+    return results
+
+
 def fetch_multiformat_documents(query: str, top_k: int = 6) -> List[Dict[str, Any]]:
     """
-    Retrieves Google-style direct .pdf files (university lecture notes, cheat sheets,
-    textbook chapters, and official PDFs) using web_rag_service (`file_format="pdf"`),
-    supplemented by OpenAlex/arXiv if needed, and reranks with CrossEncoder + BM25 + RRF.
+    Multi-source direct-PDF retrieval:
+      1. Google-style Web PDFs (Serper, Brave, SearXNG, Google CSE, DDGS lite, GitHub, Wayback .edu)
+      2. Academic PDFs if needed (DOAB, CORE, OpenAlex, arXiv)
+      3. Reranked with CrossEncoder ('cross-encoder/ms-marco-MiniLM-L-6-v2') + BM25 + RRF.
     """
     clean_q = (query or "").strip()
     if not clean_q:
@@ -618,56 +936,79 @@ def fetch_multiformat_documents(query: str, top_k: int = 6) -> List[Dict[str, An
     all_candidates: List[Dict[str, Any]] = []
     seen_urls = set()
 
-    # 1. Primary: Google-style PDF search (web_rag_service with backend="lite" + Google Custom Search)
-    try:
-        from app.services.web_rag_service import search_web_rag
-        web_res = search_web_rag(clean_q, file_format="pdf", top_k=max(top_k + 4, 8))
-        for idx, r in enumerate(web_res.get("organic_results", [])):
-            url = (r.get("url") or "").strip()
-            if not url or not url.startswith("http") or url in seen_urls or not _is_direct_pdf_url(url):
-                continue
-            seen_urls.add(url)
-            domain = r.get("domain") or _extract_domain(url)
-            all_candidates.append({
-                "pdf_id": f"gweb-{idx}",
-                "pdf_title": (r.get("title") or clean_q).strip(),
-                "category": r.get("doc_type") or ("🎓 University Lecture PDF" if (".edu" in domain or ".ac." in domain) else "📄 Direct Technical PDF"),
-                "doc_format": "Direct PDF",
-                "domain": domain,
-                "author": domain,
-                "pages": r.get("breadcrumb") or "Direct PDF",
-                "rating": "4.9 ★ (Verified PDF)",
-                "downloads": "Direct PDF Download",
-                "description_snippet": (r.get("description") or f"Direct PDF resource covering {clean_q}.").strip(),
-                "view_url": url,
-                "download_url": url,
-                "is_ppt": False,
-                "is_pdf": True,
-            })
-    except Exception as e:
-        print("Google-style web PDF discovery note:", e)
+    def _add_items(items: List[Dict[str, Any]]) -> None:
+        for item in items:
+            u = (item.get("view_url") or "").strip()
+            if u and u.startswith("http") and u not in seen_urls:
+                seen_urls.add(u)
+                all_candidates.append(item)
 
-    # 2. Supplement only if fewer than top_k Google-style PDFs were found
+    # 1. Parallel Google-style & .edu PDF discovery
+    from concurrent.futures import ThreadPoolExecutor, wait
+    pool = ThreadPoolExecutor(max_workers=6)
+    try:
+        def _web_rag_pdfs():
+            from app.services.web_rag_service import search_web_rag
+            web_res = search_web_rag(clean_q, file_format="pdf", top_k=max(top_k + 4, 8))
+            out = []
+            for idx, r in enumerate(web_res.get("organic_results", [])):
+                url = (r.get("url") or "").strip()
+                if not url or not url.startswith("http") or not _is_direct_pdf_url(url):
+                    continue
+                domain = r.get("domain") or _extract_domain(url)
+                out.append({
+                    "pdf_id": f"gweb-{idx}",
+                    "pdf_title": (r.get("title") or clean_q).strip(),
+                    "category": r.get("doc_type") or ("🎓 University Lecture PDF" if (".edu" in domain or ".ac." in domain) else "📄 Direct Technical PDF"),
+                    "doc_format": "Direct PDF",
+                    "domain": domain,
+                    "author": domain,
+                    "pages": r.get("breadcrumb") or "Direct PDF",
+                    "rating": "4.9 ★ (Verified PDF)",
+                    "downloads": "Direct PDF Download",
+                    "description_snippet": (r.get("description") or f"Direct PDF resource covering {clean_q}.").strip(),
+                    "view_url": url,
+                    "download_url": url,
+                    "is_ppt": False,
+                    "is_pdf": True,
+                })
+            return out
+
+        futures = [
+            pool.submit(_web_rag_pdfs),
+            pool.submit(_discover_serper_pdfs, clean_q, top_k),
+            pool.submit(_discover_brave_pdfs, clean_q, top_k),
+            pool.submit(_discover_searxng_pdfs, clean_q, top_k),
+            pool.submit(_discover_github_pdfs, clean_q, 4),
+            pool.submit(_discover_wayback_edu_pdfs, clean_q, 4),
+        ]
+        done, _ = wait(futures, timeout=4.5)
+        for fut in done:
+            try:
+                _add_items(fut.result())
+            except Exception:
+                pass
+    finally:
+        pool.shutdown(wait=False)
+
+    # 2. Supplement with DOAB, CORE, OpenAlex, arXiv if fewer than top_k Google-style PDFs found
     if len(all_candidates) < top_k:
-        from concurrent.futures import ThreadPoolExecutor, wait
-        pool = ThreadPoolExecutor(max_workers=2)
+        pool2 = ThreadPoolExecutor(max_workers=4)
         try:
-            futures = [
-                pool.submit(_discover_web_pdfs, clean_q, top_k),
-                pool.submit(_discover_openalex_pdfs, clean_q, top_k),
-                pool.submit(_discover_arxiv_pdfs, clean_q, 3),
+            futures2 = [
+                pool2.submit(_discover_doab_pdfs, clean_q, 4),
+                pool2.submit(_discover_core_pdfs, clean_q, 4),
+                pool2.submit(_discover_openalex_pdfs, clean_q, top_k),
+                pool2.submit(_discover_arxiv_pdfs, clean_q, 3),
             ]
-            done, _ = wait(futures, timeout=3.5)
-            for fut in done:
+            done2, _ = wait(futures2, timeout=3.8)
+            for fut in done2:
                 try:
-                    for item in fut.result():
-                        if item.get("view_url") not in seen_urls:
-                            seen_urls.add(item["view_url"])
-                            all_candidates.append(item)
+                    _add_items(fut.result())
                 except Exception:
                     pass
         finally:
-            pool.shutdown(wait=False)
+            pool2.shutdown(wait=False)
 
     if all_candidates:
         try:

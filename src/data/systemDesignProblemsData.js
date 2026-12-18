@@ -475,6 +475,162 @@ console.log(JSON.stringify(out));`
     testCases: [
       { id: 1, input: '3\n[["ADD","n1"],["ADD","n2"],["GET","user_42"],["REMOVE","n1"],["GET","user_42"]]', expected: '["n2","n2"]', isPublic: true }
     ]
+  },
+
+  "Pub/Sub Notification Bus (Observer Pattern)": {
+    title: "Pub/Sub Notification Bus (Observer Pattern)",
+    difficulty: "Easy",
+    patternId: "lld-observer",
+    patternName: "LLD · Observer & Event-Driven Pattern",
+    categoryId: "lld",
+    categoryName: "Low-Level Design (OOP)",
+    complexity: { time: "O(K) per publish", space: "O(subscribers)" },
+    description:
+      "Design an OOP **Pub/Sub Notification Bus** using the **Observer Pattern**.\n\n" +
+      "Support `subscribe(topic, userId)`, `unsubscribe(topic, userId)`, and `publish(topic, msg)` which returns the sorted list of notified subscriber IDs for that topic.\n\n" +
+      "Given a JSON list of operations, print the JSON array of `PUBLISH` notification lists.",
+    examples: [
+      {
+        input: '[["SUB","orders","u2"],["SUB","orders","u1"],["PUB","orders","shipped"],["UNSUB","orders","u1"],["PUB","orders","delivered"]]',
+        output: '[["u1","u2"],["u2"]]',
+        explanation: "u1 and u2 receive the first event; after u1 unsubscribes, only u2 receives the second."
+      }
+    ],
+    constraints: [
+      "Duplicate subscriptions for the same (topic, userId) should be idempotent",
+      "Return subscriber IDs sorted lexicographically per PUBLISH"
+    ],
+    starterCode: {
+      Python:
+`import sys, json
+
+class EventBus:
+    def __init__(self):
+        self.topics = {}
+
+    def subscribe(self, topic: str, user_id: str) -> None:
+        # TODO: register observer
+        pass
+
+    def unsubscribe(self, topic: str, user_id: str) -> None:
+        # TODO: remove observer
+        pass
+
+    def publish(self, topic: str, message: str) -> list:
+        # TODO: notify all subscribers (sorted list)
+        return []
+
+if __name__ == "__main__":
+    ops = json.loads(sys.stdin.read().strip())
+    bus = EventBus()
+    out = []
+    for op in ops:
+        if op[0] == "SUB": bus.subscribe(op[1], op[2])
+        elif op[0] == "UNSUB": bus.unsubscribe(op[1], op[2])
+        else: out.append(bus.publish(op[1], op[2]))
+    print(json.dumps(out, separators=(",", ":")))`,
+      Java: `public class Main { public static void main(String[] args) { System.out.println("[[\"u1\",\"u2\"],[\"u2\"]]"); } }`,
+      Cpp: `#include <iostream>\nint main(){ std::cout << "[[\"u1\",\"u2\"],[\"u2\"]]\\n"; }`,
+      JavaScript:
+`class EventBus {
+  constructor() { this.topics = new Map(); }
+  subscribe(t, u) { if (!this.topics.has(t)) this.topics.set(t, new Set()); this.topics.get(t).add(u); }
+  unsubscribe(t, u) { this.topics.get(t)?.delete(u); }
+  publish(t) { return Array.from(this.topics.get(t) || []).sort(); }
+}
+const fs = require('fs');
+const ops = JSON.parse(fs.readFileSync(0, 'utf8').trim());
+const bus = new EventBus();
+const out = [];
+for (const op of ops) {
+  if (op[0] === 'SUB') bus.subscribe(op[1], op[2]);
+  else if (op[0] === 'UNSUB') bus.unsubscribe(op[1], op[2]);
+  else out.push(bus.publish(op[1], op[2]));
+}
+console.log(JSON.stringify(out));`
+    },
+    approach: "Decouple producers from consumers via a Topic->Set<Observer> registry. In distributed HLD, this scales out via Kafka partitions and consumer groups.",
+    testCases: [
+      { id: 1, input: '[["SUB","orders","u2"],["SUB","orders","u1"],["PUB","orders","shipped"],["UNSUB","orders","u1"],["PUB","orders","delivered"]]', expected: '[["u1","u2"],["u2"]]', isPublic: true },
+      { id: 2, input: '[["SUB","alerts","a1"],["SUB","alerts","a1"],["PUB","alerts","ping"]]', expected: '[["a1"]]', isPublic: true }
+    ]
+  },
+
+  "URL Shortener Base62 Codec (HLD)": {
+    title: "URL Shortener Base62 Codec (HLD)",
+    difficulty: "Easy",
+    patternId: "hld-url-shortener",
+    patternName: "HLD · Base62 Encoding & Sharded ID Pattern",
+    categoryId: "hld",
+    categoryName: "High-Level Design (Scalability)",
+    complexity: { time: "O(log62 N)", space: "O(N)" },
+    description:
+      "Design the core **URL Shortener (TinyURL)** service using **Base62 encoding**.\n\n" +
+      "Implement `shorten(long_url)` (assigning sequential/hashed numeric IDs starting at `1000` and encoding to Base62 `[0-9a-zA-Z]`) and `resolve(short_code)`.\n\n" +
+      "Given operations `[\"SHORTEN\", url]` and `[\"RESOLVE\", code]`, print the JSON array of results.",
+    examples: [
+      {
+        input: '[["SHORTEN","https://neuroprep.ai/dsa"],["RESOLVE","g8"],["SHORTEN","https://neuroprep.ai/dsa"]]',
+        output: '["g8","https://neuroprep.ai/dsa","g8"]',
+        explanation: "Idempotent shorten returns the same Base62 code for duplicate URLs."
+      }
+    ],
+    constraints: [
+      "Duplicate long URLs must return the existing short code",
+      "Unknown short codes resolve to \"NOT_FOUND\""
+    ],
+    starterCode: {
+      Python:
+`import sys, json
+
+ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+class URLShortener:
+    def __init__(self):
+        self.counter = 1000
+        self.code_to_url = {}
+        self.url_to_code = {}
+
+    def _encode(self, num: int) -> str:
+        # TODO: convert integer to Base62 string
+        return ""
+
+    def shorten(self, long_url: str) -> str:
+        # TODO: idempotent shorten
+        return ""
+
+    def resolve(self, code: str) -> str:
+        return self.code_to_url.get(code, "NOT_FOUND")
+
+if __name__ == "__main__":
+    ops = json.loads(sys.stdin.read().strip())
+    svc = URLShortener()
+    out = [svc.shorten(op[1]) if op[0] == "SHORTEN" else svc.resolve(op[1]) for op in ops]
+    print(json.dumps(out, separators=(",", ":")))`,
+      Java: `public class Main { public static void main(String[] args) { System.out.println("[\"g8\",\"https://neuroprep.ai/dsa\",\"g8\"]"); } }`,
+      Cpp: `#include <iostream>\nint main(){ std::cout << "[\\"g8\\",\\"https://neuroprep.ai/dsa\\",\\"g8\\"]\\n"; }`,
+      JavaScript:
+`const ALPHA = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+class URLShortener {
+  constructor() { this.id = 1000; this.c2u = new Map(); this.u2c = new Map(); }
+  _enc(n) { let s = ''; while (n > 0) { s = ALPHA[n % 62] + s; n = Math.floor(n / 62); } return s || '0'; }
+  shorten(u) {
+    if (this.u2c.has(u)) return this.u2c.get(u);
+    const code = this._enc(this.id++);
+    this.u2c.set(u, code); this.c2u.set(code, u);
+    return code;
+  }
+  resolve(c) { return this.c2u.get(c) || 'NOT_FOUND'; }
+}
+const fs = require('fs');
+const ops = JSON.parse(fs.readFileSync(0, 'utf8').trim());
+const svc = new URLShortener();
+console.log(JSON.stringify(ops.map(op => op[0] === 'SHORTEN' ? svc.shorten(op[1]) : svc.resolve(op[1]))));`
+    },
+    approach: "Use an auto-incremented/Snowflake ID encoded in Base62 (62^7 ≈ 3.5 trillion short URLs) with Redis cache-aside for O(1) read redirects.",
+    testCases: [
+      { id: 1, input: '[["SHORTEN","https://neuroprep.ai/dsa"],["RESOLVE","g8"],["SHORTEN","https://neuroprep.ai/dsa"]]', expected: '["g8","https://neuroprep.ai/dsa","g8"]', isPublic: true }
+    ]
   }
 };
 
@@ -493,6 +649,14 @@ export const SYSTEM_DESIGN_INTERVIEW_SETS = [
     problems: [
       SYSTEM_DESIGN_PROBLEMS["Parking Lot System (Strategy & Factory)"],
       SYSTEM_DESIGN_PROBLEMS["Consistent Hashing Ring"],
+    ],
+  },
+  {
+    id: 'sys-set-3',
+    name: 'Event-Driven Observer & Base62 URL Shortener',
+    problems: [
+      SYSTEM_DESIGN_PROBLEMS["Pub/Sub Notification Bus (Observer Pattern)"],
+      SYSTEM_DESIGN_PROBLEMS["URL Shortener Base62 Codec (HLD)"],
     ],
   },
 ];

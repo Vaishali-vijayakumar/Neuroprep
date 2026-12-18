@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Editor from '@monaco-editor/react';
 import { executeCodeOnline } from '../../services/compilerService';
-import { getProblemData } from '../../data/problemData';
+import { getProblemData, PROBLEM_DATA } from '../../data/problemData';
 import { DSA_CATEGORIES } from '../../data/dsaPatternsData';
-import { SYSTEM_DESIGN_INTERVIEW_SETS } from '../../data/systemDesignProblemsData';
+import { SYSTEM_DESIGN_INTERVIEW_SETS, SYSTEM_DESIGN_PROBLEMS } from '../../data/systemDesignProblemsData';
+import SadTalkerRealHumanAvatar, { SADTALKER_TRACK_PERSONAS } from './SadTalkerRealHumanAvatar';
 import useInterviewStore from '../../store/interviewStore';
 import { DSAScoringEngine } from './engines/DSAScoringEngine';
 import CodingFeedback from './CodingFeedback';
@@ -305,14 +306,45 @@ export default function CodingRoom({ config = {}, onEndSession }) {
 
  // Select ONE fixed set of 2 problems for the entire interview session
  const fixedSetRef = useRef(null);
- if (!fixedSetRef.current) {
  const isSystemDesign = config?.trackId === 'system_design' || config?.trackId === 'lld';
- let sets = isSystemDesign ? SYSTEM_DESIGN_INTERVIEW_SETS : CURATED_DSA_INTERVIEW_SETS;
- if (config?.difficulty && config.difficulty !== 'Mixed' && config.difficulty !== 'Adaptive AI') {
- const diffSets = sets.filter((s) => s.problems.some((p) => p.difficulty?.toLowerCase() === config.difficulty.toLowerCase()));
- if (diffSets.length > 0) sets = diffSets;
- }
- fixedSetRef.current = sets[Math.floor(Math.random() * sets.length)];
+ if (!fixedSetRef.current) {
+   const diffFilter = config?.difficulty && config.difficulty !== 'Mixed' && config.difficulty !== 'Adaptive AI'
+     ? config.difficulty.toLowerCase()
+     : null;
+
+   if (isSystemDesign) {
+     let pool = Object.values(SYSTEM_DESIGN_PROBLEMS);
+     if (diffFilter) {
+       const filtered = pool.filter((p) => p.difficulty?.toLowerCase() === diffFilter);
+       if (filtered.length >= 2) pool = filtered;
+     }
+     const shuffled = [...pool].sort(() => Math.random() - 0.5);
+     fixedSetRef.current = { id: 'sd-dynamic', problems: shuffled.slice(0, 2) };
+   } else {
+     // Draw from the website's full DSA Pattern Sheet (ALL_DSA_PATTERN_QUESTIONS)
+     let sheetPool = ALL_DSA_PATTERN_QUESTIONS.filter((q) => PROBLEM_DATA[q.title]);
+     if (sheetPool.length < 2) sheetPool = ALL_DSA_PATTERN_QUESTIONS;
+     if (diffFilter) {
+       const diffMatched = sheetPool.filter((q) => q.difficulty?.toLowerCase() === diffFilter);
+       if (diffMatched.length >= 2) sheetPool = diffMatched;
+     }
+     const shuffled = [...sheetPool].sort(() => Math.random() - 0.5);
+     const picked = [];
+     const usedPatterns = new Set();
+     for (const item of shuffled) {
+       if (!usedPatterns.has(item.patternId)) {
+         picked.push(item);
+         usedPatterns.add(item.patternId);
+         if (picked.length >= 2) break;
+       }
+     }
+     while (picked.length < 2 && shuffled.length > picked.length) {
+       const nextItem = shuffled.find((x) => !picked.includes(x));
+       if (!nextItem) break;
+       picked.push(nextItem);
+     }
+     fixedSetRef.current = { id: 'dsa-sheet-dynamic', problems: picked };
+   }
  }
 
  // Initialize the fixed set exactly once
@@ -658,8 +690,8 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  complexityRequirement: complexityReq,
  proctoringMode: proctoringMode,
  targetLanguage: language,
- trackId: 'dsa',
- trackName: 'DSA & Coding Interview',
+ trackId: isSystemDesign ? 'system_design' : 'dsa',
+ trackName: isSystemDesign ? 'System Design & Architecture (HLD & LLD)' : 'DSA & Coding Interview',
  role: 'Software Engineer',
  difficulty: config?.difficulty || 'Adaptive AI',
  sessionDuration: Math.max(1, Math.round((timeLimitMin * (currentIdx + 1)) / 2)),
@@ -714,7 +746,7 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  }}>
  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
  <span style={{ fontSize: '15px', fontWeight: 800, color: C.textMain, fontFamily: C.heading }}>
- DSA &amp; Coding Interview
+ {isSystemDesign ? 'System Design & Architecture (HLD & LLD)' : 'DSA & Coding Interview'}
  </span>
  <span style={{ color: C.border }}>|</span>
  <span style={{ fontSize: '13.5px', fontWeight: 700, color: C.textBody, fontFamily: C.sans }}>
@@ -815,14 +847,46 @@ export default function CodingRoom({ config = {}, onEndSession }) {
 
  {/* ── Left Panel: Problem Statement & Constraints ──────────────────── */}
  <div style={{
- width: '42%',
- minWidth: '340px',
+ width: '36%',
+ minWidth: '320px',
  background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)',
  borderRight: `1px solid ${C.border}`,
  display: 'flex',
  flexDirection: 'column',
  overflow: 'hidden',
  }}>
+ {/* Top-Left Interviewer Card */}
+ <div style={{
+   padding: '12px 16px',
+   borderBottom: `1px solid ${C.border}`,
+   backgroundColor: '#FAF7F3',
+   display: 'flex',
+   alignItems: 'center',
+   gap: '12px',
+   flexShrink: 0,
+ }}>
+   <div style={{ width: '64px', height: '64px', borderRadius: '12px', overflow: 'hidden', flexShrink: 0, border: `1px solid ${C.borderDark}` }}>
+     <SadTalkerRealHumanAvatar
+       aiStatus={submitting ? 'thinking' : 'speaking'}
+       spokenText={currentQ?.title ? `Let's solve ${currentQ.title}.` : ''}
+       trackId={isSystemDesign ? 'system_design' : 'dsa'}
+       width="64px"
+       height="64px"
+     />
+   </div>
+   <div style={{ flex: 1, minWidth: 0 }}>
+     <div style={{ fontSize: '13px', fontWeight: 800, color: C.textMain, fontFamily: C.heading }}>
+       {(SADTALKER_TRACK_PERSONAS[isSystemDesign ? 'system_design' : 'dsa'] || SADTALKER_TRACK_PERSONAS.default).name}
+       <span style={{ fontWeight: 600, color: C.textMuted, fontSize: '11.5px', marginLeft: '6px', fontFamily: C.sans }}>
+         · {(SADTALKER_TRACK_PERSONAS[isSystemDesign ? 'system_design' : 'dsa'] || SADTALKER_TRACK_PERSONAS.default).role}
+       </span>
+     </div>
+     <div style={{ fontSize: '11.5px', color: C.textBody, marginTop: '3px', lineHeight: 1.4, fontFamily: C.sans }}>
+       {currentQ?.patternName ? `Pattern: ${currentQ.patternName}` : 'Write clean, optimal code on the right.'}
+     </div>
+   </div>
+ </div>
+
  {/* Panel Header */}
  <div style={{
  padding: '12px 20px',
@@ -1011,7 +1075,7 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  onMount={(editor) => { editorRef.current = editor; }}
  options={{
  minimap: { enabled: false },
- fontSize: 13.5,
+ fontSize: 14.5,
  fontFamily: C.mono,
  padding: { top: 12 },
  lineNumbersMinChars: 3,
@@ -1024,7 +1088,7 @@ export default function CodingRoom({ config = {}, onEndSession }) {
 
  {/* Bottom Test Cases & Evaluation Panel */}
  <div style={{
- height: '240px',
+ height: '180px',
  background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)',
  borderTop: `1px solid ${C.border}`,
  display: 'flex',

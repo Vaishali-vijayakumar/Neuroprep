@@ -147,6 +147,16 @@ BLOCKED_DOMAINS = {
     "cam4", "camsoda", "streamate", "imlive", "flirt4free"
 }
 
+NON_STUDY_DOMAINS = {
+    "wikipedia.org", "wikimedia.org", "wiktionary.org",
+    "medium.com", "dev.to", "hashnode.dev", "hashnode.com", "substack.com",
+    "towardsdatascience.com", "hackernoon.com", "blogspot.com", "wordpress.com",
+    "quora.com", "reddit.com", "linkedin.com", "news.ycombinator.com",
+    "forbes.com", "techcrunch.com", "wired.com", "theverge.com",
+}
+
+NON_STUDY_PATH_PATTERNS = ("/blog/", "/blogs/", "/article/", "/articles/", "/news/")
+
 TRUSTED_ACADEMIC_DOMAINS = [
     # Universities & Educational TLDs
     ".edu", ".ac.in", ".ac.uk", ".edu.in", ".edu.au", ".ac.nz",
@@ -178,11 +188,20 @@ def is_safe_and_educational(title: str, url: str, snippet: str) -> bool:
         if re.search(r'\b' + re.escape(kw) + r'\b', text) or kw in url.lower():
             return False
 
-    # 2. Check blocked domains
+    # 2. Check blocked domains & non-study domains (Wikipedia, blogs, articles)
     domain = _clean_domain(url).lower()
     for bd in BLOCKED_DOMAINS:
         if bd in domain:
             return False
+    for nsd in NON_STUDY_DOMAINS:
+        if nsd in domain:
+            return False
+
+    url_lower = url.lower()
+    if any(p in url_lower for p in NON_STUDY_PATH_PATTERNS):
+        return False
+    if "freecodecamp.org/news" in url_lower:
+        return False
 
     # 3. Check blocked TLDs
     for tld in BLOCKED_TLDS:
@@ -359,7 +378,7 @@ def fetch_devto_documents(query: str, limit: int = 3) -> List[Dict[str, Any]]:
                         href = a.get("url") or ""
                         title = (a.get("title") or "").strip()
                         desc = (a.get("description") or "").strip()
-                        if not href or not title:
+                        if not href or not href.startswith("http") or not title:
                             continue
                         if not is_safe_and_educational(title, href, desc):
                             continue
@@ -488,7 +507,11 @@ class WebSearchEngine:
         if not clean_q:
             clean_q = "Operating Systems Deadlock"
 
-        augmented_query = f"{clean_q} filetype:pdf" if file_format.lower() == "pdf" else clean_q
+        exclusions = "-site:wikipedia.org -site:medium.com -site:dev.to -site:substack.com -site:hashnode.dev -site:quora.com -site:reddit.com"
+        if file_format.lower() == "pdf":
+            augmented_query = f"{clean_q} filetype:pdf {exclusions}"
+        else:
+            augmented_query = f"{clean_q} study notes OR tutorial OR documentation {exclusions}"
 
         results = []
         seen_urls = set()
@@ -582,7 +605,7 @@ class WebSearchEngine:
                         href = item.get("href") or item.get("url") or ""
                         title = (item.get("title") or "").strip()
                         body = (item.get("body") or item.get("snippet") or "").strip()
-                        if not href or not title:
+                        if not href or not href.startswith("http") or not title:
                             continue
                         if not is_safe_and_educational(title, href, body):
                             continue
@@ -615,76 +638,46 @@ class WebSearchEngine:
             except Exception as e:
                 logger.warning(f"DDGS search step failed: {e}")
 
-        # ── Step 3b: Wikipedia Direct Articles (Guaranteed direct technical documentation) ──
-        if len(results) < top_k:
+        # ── Step 4: Targeted Study-Material Portals Fallback (GeeksforGeeks, Programiz, MDN, .edu) ──
+        if len(results) < top_k and DDGS is not None and file_format.lower() != "pdf":
             try:
-                wiki_web_docs = fetch_wikipedia_web_articles(clean_q, limit=4)
-                for doc in wiki_web_docs:
+                study_q = (
+                    f"{clean_q} (site:geeksforgeeks.org OR site:programiz.com OR site:tutorialspoint.com "
+                    f"OR site:w3schools.com OR site:developer.mozilla.org OR site:sanfoundry.com OR site:.edu)"
+                )
+                with DDGS(timeout=2.5) as ddgs:
+                    raw_items = list(ddgs.text(study_q, backend="lite", max_results=top_k + 2))
+                for item in raw_items:
+                    href = item.get("href") or item.get("url") or ""
+                    title = (item.get("title") or "").strip()
+                    body = (item.get("body") or item.get("snippet") or "").strip()
+                    if not href or not href.startswith("http") or not title or not is_safe_and_educational(title, href, body):
+                        continue
+                    domain = _clean_domain(href)
+                    is_academic = is_trusted_academic(href)
                     add_result({
-                        "id": f"wiki-{len(results)+1}",
-                        "title": doc["title"],
-                        "url": doc["url"],
-                        "domain": doc["domain"],
-                        "breadcrumb": f"en.wikipedia.org › wiki › {clean_q.replace(' ', '_')}",
-                        "website": "Wikipedia",
-                        "doc_type": doc.get("doc_type", "Reference Documentation"),
+                        "id": f"study-{len(results)+1}",
+                        "title": title,
+                        "url": href,
+                        "domain": domain,
+                        "breadcrumb": _clean_breadcrumb(href),
+                        "website": domain.capitalize(),
+                        "doc_type": _classify_web_doc_type(title, href, body),
                         "file_type": "Website",
                         "is_pdf": False,
                         "filter_tag": filter_category,
-                        "quality_score": 4.97,
+                        "quality_score": 4.97 if is_academic else 4.90,
                         "verified": True,
-                        "is_academic": True,
-                        "description": doc.get("snippet", ""),
-                        "preview_content": doc.get("snippet", "")[:220],
+                        "is_academic": is_academic,
+                        "description": body or f"Study material for {clean_q} on {domain}.",
+                        "preview_content": body[:220] if body else "",
                     })
+                    if len(results) >= top_k:
+                        break
             except Exception as e:
-                logger.warning(f"Wikipedia web articles step failed: {e}")
+                logger.warning(f"Study portal search step failed: {e}")
 
-        # ── Step 4: HackerNews Algolia (engineering articles across the web) ──
-        if len(results) < top_k:
-            hn_docs = fetch_hn_open_web_documents(clean_q, limit=6)
-            for doc in hn_docs:
-                add_result({
-                    "id": f"web-{len(results)+1}",
-                    "title": doc["title"],
-                    "url": doc["url"],
-                    "domain": doc["domain"],
-                    "breadcrumb": _clean_breadcrumb(doc["url"]),
-                    "website": doc["domain"].capitalize(),
-                    "doc_type": doc["doc_type"],
-                    "file_type": "PDF" if doc["is_pdf"] else "Web",
-                    "is_pdf": doc["is_pdf"],
-                    "filter_tag": filter_category,
-                    "quality_score": 4.94,
-                    "verified": True,
-                    "is_academic": False,
-                    "description": doc["snippet"],
-                    "preview_content": doc["snippet"],
-                })
-
-        # ── Step 5: Dev.to ────────────────────────────────────────────────────
-        if len(results) < top_k:
-            devto_docs = fetch_devto_documents(clean_q, limit=4)
-            for doc in devto_docs:
-                add_result({
-                    "id": f"devto-{len(results)+1}",
-                    "title": doc["title"],
-                    "url": doc["url"],
-                    "domain": doc["domain"],
-                    "breadcrumb": f"dev.to › {clean_q.lower().replace(' ', '-')}",
-                    "website": "Dev.to",
-                    "doc_type": doc["doc_type"],
-                    "file_type": "Web",
-                    "is_pdf": False,
-                    "filter_tag": filter_category,
-                    "quality_score": 4.91,
-                    "verified": True,
-                    "is_academic": False,
-                    "description": doc["snippet"],
-                    "preview_content": doc["snippet"],
-                })
-
-        # ── Step 6: arXiv (PDF / Research mode only) ─────────────────────────
+        # ── Step 5: arXiv (PDF / Research mode only) ─────────────────────────
         if len(results) < top_k and (file_format.lower() == "pdf" or filter_category == "Research Papers"):
             for doc in fetch_arxiv_documents(clean_q, limit=3):
                 add_result({
@@ -701,27 +694,6 @@ class WebSearchEngine:
                     "quality_score": 4.90,
                     "verified": True,
                     "is_academic": True,
-                    "description": doc["snippet"],
-                    "preview_content": doc["snippet"],
-                })
-
-        # ── Step 7: Wikipedia ─────────────────────────────────────────────────
-        if len(results) < top_k:
-            for doc in fetch_wikipedia_documents(clean_q, limit=2):
-                add_result({
-                    "id": f"wiki-{len(results)+1}",
-                    "title": doc["title"],
-                    "url": doc["url"],
-                    "domain": doc["domain"],
-                    "breadcrumb": f"wikipedia.org › {clean_q.lower().replace(' ', '_')}",
-                    "website": "Wikipedia",
-                    "doc_type": "Reference Document",
-                    "file_type": "PDF" if file_format.lower() == "pdf" else "Web",
-                    "is_pdf": file_format.lower() == "pdf",
-                    "filter_tag": filter_category,
-                    "quality_score": 4.88,
-                    "verified": True,
-                    "is_academic": False,
                     "description": doc["snippet"],
                     "preview_content": doc["snippet"],
                 })

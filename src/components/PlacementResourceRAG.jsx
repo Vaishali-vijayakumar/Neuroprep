@@ -355,8 +355,53 @@ const DEFAULT_PLACEMENT_VIDEOS = [
 
 async function liveBrowserSearch(query, maxResults = 6) {
   const cleanQ = (query || '').trim();
-  const qLower = cleanQ.toLowerCase();
+  if (!cleanQ) return [];
 
+  // Try live public Piped / Invidious YouTube search mirrors from browser if backend was unreachable
+  const encoded = encodeURIComponent(`${cleanQ} tutorial`);
+  const mirrors = [
+    { url: `https://pipedapi.kavin.rocks/search?q=${encoded}&filter=videos`, kind: 'piped' },
+    { url: `https://pipedapi.adminforge.de/search?q=${encoded}&filter=videos`, kind: 'piped' },
+    { url: `https://inv.nadeko.net/api/v1/search?q=${encoded}&type=video`, kind: 'invidious' },
+  ];
+
+  for (const m of mirrors) {
+    try {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 3500);
+      const res = await fetch(m.url, { signal: ctrl.signal });
+      clearTimeout(tid);
+      if (!res.ok) continue;
+      const data = await res.json();
+      const items = m.kind === 'piped' ? (data.items || []) : (Array.isArray(data) ? data : []);
+      const mapped = [];
+      const seen = new Set();
+      for (const item of items) {
+        let vidId = m.kind === 'invidious' ? item.videoId : (item.url || '').split('v=')[1]?.split('&')[0];
+        if (!vidId || vidId.length !== 11 || seen.has(vidId)) continue;
+        seen.add(vidId);
+        mapped.push({
+          videoId: vidId,
+          videoTitle: item.title || `${cleanQ} Tutorial`,
+          channel: item.uploaderName || item.author || 'YouTube Educator',
+          views: item.views ? `${Number(item.views).toLocaleString()} views` : (item.viewCountText || 'YouTube'),
+          duration: item.duration ? `${Math.floor(item.duration / 60)}:${String(item.duration % 60).padStart(2, '0')}` : '12:00',
+          publishedTime: item.uploadedDate || item.publishedText || 'YouTube',
+          descriptionSnippet: item.shortDescription || item.description || `YouTube tutorial on ${cleanQ}.`,
+          thumbnailUrl: `https://i.ytimg.com/vi/${vidId}/hqdefault.jpg`,
+          deepLinkUrl: `https://www.youtube.com/watch?v=${vidId}`,
+          embedUrl: `https://www.youtube.com/embed/${vidId}?autoplay=1&rel=0`,
+        });
+        if (mapped.length >= maxResults) break;
+      }
+      if (mapped.length > 0) return mapped;
+    } catch {
+      // try next mirror
+    }
+  }
+
+  // Offline-only fallback: return genuinely topic-matched catalog entries without faking unrelated titles
+  const qLower = cleanQ.toLowerCase();
   const matchedVideos = [];
   for (const entry of VERIFIED_VIDEO_CATALOG) {
     if (entry.keys.some(k => qLower.includes(k))) {
@@ -364,20 +409,16 @@ async function liveBrowserSearch(query, maxResults = 6) {
     }
   }
 
-  const candidatePool = [...matchedVideos, ...DEFAULT_PLACEMENT_VIDEOS];
+  const candidatePool = matchedVideos.length > 0 ? matchedVideos : DEFAULT_PLACEMENT_VIDEOS;
   const seenIds = new Set();
   const results = [];
 
   for (const v of candidatePool) {
     if (seenIds.has(v.videoId)) continue;
     seenIds.add(v.videoId);
-
-    const titlePrefix = cleanQ ? `${cleanQ} — ` : '';
-    const displayTitle = v.videoTitle.toLowerCase().includes(qLower) ? v.videoTitle : `${titlePrefix}${v.videoTitle}`;
-
     results.push({
       videoId: v.videoId,
-      videoTitle: displayTitle,
+      videoTitle: v.videoTitle,
       channel: v.channel,
       views: v.views,
       duration: v.duration,
@@ -387,7 +428,6 @@ async function liveBrowserSearch(query, maxResults = 6) {
       deepLinkUrl: `https://www.youtube.com/watch?v=${v.videoId}`,
       embedUrl: `https://www.youtube.com/embed/${v.videoId}?autoplay=1&rel=0`
     });
-
     if (results.length >= maxResults) break;
   }
 
@@ -451,7 +491,7 @@ export default function PlacementResourceRAG({ setActiveTab }) {
     for (const endpoint of endpoints) {
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2500);
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -525,7 +565,7 @@ export default function PlacementResourceRAG({ setActiveTab }) {
     for (const endpoint of endpoints) {
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2500);
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

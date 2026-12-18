@@ -7,12 +7,22 @@ Real-time live video search and retrieval:
 - High-Performance Search Metrics (Result Count & Query Latency in seconds)
 """
 
+import os
 import re
 import time
 import json
 import urllib.request
 import urllib.parse
 from typing import List, Dict, Any, Optional
+import httpx
+
+try:
+    from ddgs import DDGS
+except ImportError:
+    try:
+        from duckduckgo_search import DDGS
+    except ImportError:
+        DDGS = None
 
 STOPWORDS = {
     "and", "or", "in", "the", "for", "to", "of", "with", "how", "what", "is", "a", "an", "on", 
@@ -31,30 +41,86 @@ class VideoPrepSearchEngine:
     """
 
     @staticmethod
-    def search(query: str, max_results: int = 6) -> Dict[str, Any]:
-        start_time = time.time()
-        clean_query = query.strip()
-        encoded_query = urllib.parse.quote_plus(clean_query + " tutorial lecture")
+    def _extract_yt_id(url_str: str) -> Optional[str]:
+        if not url_str:
+            return None
+        m = re.search(r'(?:v=|youtu\.be/|embed/|shorts/)([a-zA-Z0-9_-]{11})', url_str)
+        return m.group(1) if m else None
+
+    @staticmethod
+    def _search_youtube_api(clean_query: str, max_results: int) -> List[Dict[str, Any]]:
+        api_key = os.getenv("YOUTUBE_API_KEY", "").strip()
+        if not api_key:
+            return []
+        try:
+            with httpx.Client(timeout=4.0) as client:
+                resp = client.get(
+                    "https://www.googleapis.com/youtube/v3/search",
+                    params={
+                        "part": "snippet",
+                        "q": clean_query,
+                        "type": "video",
+                        "maxResults": max_results,
+                        "relevanceLanguage": "en",
+                        "safeSearch": "strict",
+                        "key": api_key,
+                    },
+                )
+                if resp.status_code != 200:
+                    return []
+                items = resp.json().get("items", [])
+                out = []
+                for it in items:
+                    vid_id = it.get("id", {}).get("videoId")
+                    sn = it.get("snippet", {})
+                    if not vid_id:
+                        continue
+                    out.append({
+                        "video_id": vid_id,
+                        "video_title": sn.get("title", clean_query),
+                        "channel": sn.get("channelTitle", "YouTube Educator"),
+                        "views": "YouTube Verified",
+                        "duration": "Lecture",
+                        "published_time": (sn.get("publishedAt") or "")[:10] or "Recent",
+                        "description_snippet": sn.get("description") or f"YouTube tutorial on {clean_query}.",
+                        "thumbnail_url": f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg",
+                        "deep_link_url": f"https://www.youtube.com/watch?v={vid_id}",
+                        "embed_url": f"https://www.youtube.com/embed/{vid_id}?autoplay=1&rel=0",
+                    })
+                return out
+        except Exception as e:
+            print("VideoPrep YouTube API error:", e)
+            return []
+
+    @staticmethod
+    def _search_youtube_html(clean_query: str, max_results: int) -> List[Dict[str, Any]]:
+        encoded_query = urllib.parse.quote_plus(clean_query)
         url = f"https://www.youtube.com/results?search_query={encoded_query}"
-
         headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Cookie": "CONSENT=YES+cb.20210328-17-p0.en+FX+678",
         }
-
         html = ""
         try:
-            req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=9) as response:
-                html = response.read().decode('utf-8', errors='ignore')
+            with httpx.Client(timeout=4.5, follow_redirects=True, headers=headers) as client:
+                resp = client.get(url)
+                if resp.status_code == 200:
+                    html = resp.text
         except Exception as e:
-            print("VideoPrep Search crawler network error:", e)
+            print("VideoPrep YouTube HTTP error:", e)
+            return []
 
-        data_match = re.search(r'var ytInitialData = ({.*?});</script>', html)
-        raw_items = []
+        if not html:
+            return []
 
-        if data_match:
+        raw_items: List[Dict[str, Any]] = []
+        # Robustly decode ytInitialData JSON regardless of variable declaration format
+        marker = re.search(r'(?:var\s+ytInitialData|window\["ytInitialData"\])\s*=\s*(\{)', html)
+        if marker:
             try:
-                data = json.loads(data_match.group(1))
+                decoder = json.JSONDecoder()
+                data, _ = decoder.raw_decode(html, marker.start(1))
                 contents = (
                     data.get("contents", {})
                     .get("twoColumnSearchResultsRenderer", {})
@@ -70,19 +136,15 @@ class VideoPrepSearchEngine:
                             vid_id = v["videoId"]
                             title = "".join(r.get("text", "") for r in v.get("title", {}).get("runs", [])) or v.get("title", {}).get("simpleText", "")
                             channel = "".join(r.get("text", "") for r in v.get("ownerText", {}).get("runs", [])) or v.get("longBylineText", {}).get("simpleText", "Top CS Educator")
-                            views = v.get("viewCountText", {}).get("simpleText", "") or "".join(r.get("text", "") for r in v.get("viewCountText", {}).get("runs", [])) or "1M+ views"
+                            views = v.get("viewCountText", {}).get("simpleText", "") or "".join(r.get("text", "") for r in v.get("viewCountText", {}).get("runs", [])) or "Popular"
                             duration = v.get("lengthText", {}).get("simpleText", "") or "10:00"
                             published = v.get("publishedTimeText", {}).get("simpleText", "") or "Recently updated"
-                            
-                            # Extract snippet
+
                             desc_snippet = "".join(r.get("text", "") for r in v.get("detailedMetadataSnippets", [{}])[0].get("snippetText", {}).get("runs", [])) if v.get("detailedMetadataSnippets") else ""
                             if not desc_snippet and v.get("descriptionSnippet"):
                                 desc_snippet = "".join(r.get("text", "") for r in v.get("descriptionSnippet", {}).get("runs", []))
                             if not desc_snippet:
-                                desc_snippet = f"Watch this complete video tutorial by {channel} explaining {clean_query} with architecture diagrams, step-by-step dry runs, and interview preparation questions."
-
-                            # High quality thumbnail
-                            thumbnail_url = f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg"
+                                desc_snippet = f"Watch this video tutorial by {channel} on {clean_query}."
 
                             raw_items.append({
                                 "video_id": vid_id,
@@ -92,34 +154,98 @@ class VideoPrepSearchEngine:
                                 "duration": duration,
                                 "published_time": published,
                                 "description_snippet": desc_snippet,
-                                "thumbnail_url": thumbnail_url,
+                                "thumbnail_url": f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg",
                                 "deep_link_url": f"https://www.youtube.com/watch?v={vid_id}",
-                                "embed_url": f"https://www.youtube.com/embed/{vid_id}?autoplay=1"
+                                "embed_url": f"https://www.youtube.com/embed/{vid_id}?autoplay=1&rel=0",
                             })
                             if len(raw_items) >= max_results:
-                                break
-                    if len(raw_items) >= max_results:
-                        break
+                                return raw_items
             except Exception as e:
                 print("VideoPrep Search JSON parse error:", e)
 
-        # Fallback to direct HTML regex if JSON was not structured
-        if not raw_items:
-            vid_matches = re.findall(r'"videoId":"([a-zA-Z0-9_-]{11})"', html)
-            unique_ids = [v for v in dict.fromkeys(vid_matches) if len(v) == 11][:max_results]
-            for idx, vid_id in enumerate(unique_ids):
+        return raw_items
+
+    @staticmethod
+    def _search_ddgs_videos(clean_query: str, max_results: int) -> List[Dict[str, Any]]:
+        if DDGS is None:
+            return []
+        raw_items: List[Dict[str, Any]] = []
+        seen = set()
+        try:
+            with DDGS(timeout=3.5) as ddgs:
+                results = list(ddgs.videos(f"{clean_query} youtube", max_results=max_results * 3))
+            for r in results:
+                vid_url = r.get("content") or r.get("url") or ""
+                vid_id = VideoPrepSearchEngine._extract_yt_id(vid_url)
+                if not vid_id or vid_id in seen:
+                    continue
+                seen.add(vid_id)
+                title = (r.get("title") or "").strip() or f"{clean_query} Tutorial"
+                channel = (r.get("uploader") or r.get("publisher") or "YouTube Educator").strip()
+                views = str(r.get("statistics", {}).get("viewCount") or "YouTube Video")
+                duration = r.get("duration") or "12:00"
+                desc = (r.get("description") or "").strip() or f"Video tutorial by {channel} covering {clean_query}."
                 raw_items.append({
                     "video_id": vid_id,
-                    "video_title": f"{clean_query} - Comprehensive Tutorial #{idx + 1}",
-                    "channel": "YouTube Educator",
-                    "views": "Top Views",
-                    "duration": "15:00",
-                    "published_time": "Verified",
-                    "description_snippet": f"Video lesson on {clean_query} covering fundamental architecture and interview solutions.",
+                    "video_title": title,
+                    "channel": channel,
+                    "views": views,
+                    "duration": duration,
+                    "published_time": (r.get("published") or "")[:10] or "YouTube",
+                    "description_snippet": desc,
                     "thumbnail_url": f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg",
                     "deep_link_url": f"https://www.youtube.com/watch?v={vid_id}",
-                    "embed_url": f"https://www.youtube.com/embed/{vid_id}?autoplay=1"
+                    "embed_url": f"https://www.youtube.com/embed/{vid_id}?autoplay=1&rel=0",
                 })
+                if len(raw_items) >= max_results:
+                    break
+        except Exception as e:
+            print("VideoPrep DDGS videos error:", e)
+        return raw_items
+
+    @staticmethod
+    def search(query: str, max_results: int = 6) -> Dict[str, Any]:
+        start_time = time.time()
+        clean_query = query.strip()
+
+        # Tier 1: Official YouTube Data API v3 (if YOUTUBE_API_KEY configured)
+        raw_items = VideoPrepSearchEngine._search_youtube_api(clean_query, max_results)
+
+        # Tier 2: Direct YouTube Search HTML/JSON (with CONSENT cookie & raw_decode)
+        if not raw_items:
+            raw_items = VideoPrepSearchEngine._search_youtube_html(clean_query, max_results)
+
+        # Tier 3: DuckDuckGo Video Search filtered to YouTube IDs
+        if not raw_items:
+            raw_items = VideoPrepSearchEngine._search_ddgs_videos(clean_query, max_results)
+
+        # Tier 4: DuckDuckGo Text Search targeting youtube.com/watch
+        if not raw_items and DDGS is not None:
+            try:
+                seen_txt = set()
+                with DDGS(timeout=3.5) as ddgs:
+                    txt_res = list(ddgs.text(f"{clean_query} site:youtube.com/watch", max_results=max_results * 2))
+                for r in txt_res:
+                    vid_id = VideoPrepSearchEngine._extract_yt_id(r.get("href") or r.get("url") or "")
+                    if not vid_id or vid_id in seen_txt:
+                        continue
+                    seen_txt.add(vid_id)
+                    raw_items.append({
+                        "video_id": vid_id,
+                        "video_title": (r.get("title") or clean_query).replace(" - YouTube", "").strip(),
+                        "channel": "YouTube",
+                        "views": "YouTube Video",
+                        "duration": "Lecture",
+                        "published_time": "YouTube",
+                        "description_snippet": (r.get("body") or f"YouTube tutorial on {clean_query}.").strip(),
+                        "thumbnail_url": f"https://i.ytimg.com/vi/{vid_id}/hqdefault.jpg",
+                        "deep_link_url": f"https://www.youtube.com/watch?v={vid_id}",
+                        "embed_url": f"https://www.youtube.com/embed/{vid_id}?autoplay=1&rel=0",
+                    })
+                    if len(raw_items) >= max_results:
+                        break
+            except Exception as e:
+                print("VideoPrep DDGS text fallback error:", e)
 
         # Final Fallback: Verified placement video repository with 100% playable 11-char YouTube IDs
         if not raw_items:

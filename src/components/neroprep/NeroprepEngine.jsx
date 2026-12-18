@@ -20,8 +20,18 @@ function NeroprepEngine({ userEmail = 'guest', setActiveTab }) {
       return <ConfigurationModule setActiveTab={setActiveTab} />;
     case 'device_check':
       return <DeviceCheckModule setActiveTab={setActiveTab} />;
-    case 'live':
+    case 'live': {
+      const normalizedTrack = String(trackId || '').toLowerCase();
+      if (
+        normalizedTrack === 'dsa' ||
+        normalizedTrack === 'coding' ||
+        normalizedTrack === 'system_design' ||
+        normalizedTrack === 'lld'
+      ) {
+        return <CodingRoom config={config} />;
+      }
       return <InterviewRoom setActiveTab={setActiveTab} />;
+    }
     case 'completed':
       return <CompletedModule userEmail={userEmail} setActiveTab={setActiveTab} />;
     default:

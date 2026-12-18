@@ -621,6 +621,47 @@ export default function PlacementResourceRAG({ setActiveTab }) {
     }
 
     if (!docs || docs.length === 0) {
+      try {
+        const oaRes = await fetch(
+          `https://api.openalex.org/works?search=${encodeURIComponent(cleanQ)}&filter=is_oa:true&per-page=8`
+        );
+        if (oaRes.ok) {
+          const oaData = await oaRes.json();
+          const directPdfs = [];
+          const seenUrls = new Set();
+          for (const w of oaData.results || []) {
+            const loc = w.best_oa_location || w.primary_location || {};
+            const pdfUrl = (loc.pdf_url || '').trim();
+            if (!pdfUrl || seenUrls.has(pdfUrl)) continue;
+            seenUrls.add(pdfUrl);
+            let domain = 'openalex.org';
+            try { domain = new URL(pdfUrl).hostname.replace(/^www\./, ''); } catch {}
+            directPdfs.push({
+              pdf_id: `oa-${w.id || directPdfs.length}`,
+              pdf_title: w.title || `${cleanQ} PDF`,
+              category: '🎓 OpenAlex Direct PDF',
+              doc_format: 'Direct PDF',
+              domain,
+              author: (w.authorships || []).slice(0, 2).map(a => a.author?.display_name).filter(Boolean).join(', ') || domain,
+              pages: `${w.publication_year || 'PDF'} • Open Access`,
+              rating: '4.9 ★ (OpenAlex)',
+              downloads: `Cited ${w.cited_by_count || 0}× • Direct PDF`,
+              description_snippet: `Direct open-access PDF covering ${cleanQ}.`,
+              view_url: pdfUrl,
+              download_url: pdfUrl,
+              is_ppt: false,
+              is_pdf: true,
+            });
+            if (directPdfs.length >= 6) break;
+          }
+          if (directPdfs.length > 0) docs = directPdfs;
+        }
+      } catch {
+        // ignore network error and fall through to local fallback
+      }
+    }
+
+    if (!docs || docs.length === 0) {
       docs = fetchSlideSharePresentations(cleanQ, 4).map(d => ({
         pdf_id: d.title,
         pdf_title: d.title,

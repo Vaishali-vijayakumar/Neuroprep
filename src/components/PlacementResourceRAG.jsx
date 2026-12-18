@@ -491,7 +491,7 @@ export default function PlacementResourceRAG({ setActiveTab }) {
     for (const endpoint of endpoints) {
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 8000);
+        const timeoutId = setTimeout(() => controller.abort(), 15000);
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -565,7 +565,7 @@ export default function PlacementResourceRAG({ setActiveTab }) {
     for (const endpoint of endpoints) {
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 8000);
+        const timeoutId = setTimeout(() => controller.abort(), 15000);
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -675,9 +675,28 @@ export default function PlacementResourceRAG({ setActiveTab }) {
         description_snippet: d.desc,
         view_url: d.url,
         download_url: d.url,
-        is_ppt: d.format?.includes('PPT'),
-        is_pdf: d.format?.includes('PDF')
+        is_ppt: false,
+        is_pdf: true
       }));
+    }
+
+    // Ensure recommendedBook points to a direct PDF rather than an OpenLibrary search page
+    if (bookRec && docs.length > 0 && String(bookRec.read_url || '').includes('openlibrary.org/search')) {
+      const topDoc = docs[0];
+      bookRec = {
+        ...bookRec,
+        book_title: topDoc.pdf_title,
+        title: topDoc.pdf_title,
+        author: topDoc.author || bookRec.author,
+        why_recommended: topDoc.description_snippet || bookRec.why_recommended,
+        read_url: topDoc.view_url,
+        readUrl: topDoc.view_url,
+        free_source_url: topDoc.view_url,
+        pdf_url: topDoc.download_url,
+        pdfUrl: topDoc.download_url,
+        pdf_download_url: topDoc.download_url,
+        format: topDoc.doc_format || 'Direct PDF',
+      };
     }
 
     setRecommendedBook(bookRec);

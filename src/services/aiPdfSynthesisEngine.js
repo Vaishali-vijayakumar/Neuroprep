@@ -180,85 +180,48 @@ export function findAiRecommendedBook(query) {
   }
 
   const titleTopic = (query || 'Technical Concept').trim();
-  const encoded = encodeURIComponent(titleTopic);
-  const readLink = `https://openlibrary.org/search?q=${encoded}&has_fulltext=true`;
-  const pdfLink = `https://archive.org/search.php?query=${encoded}+and+mediatype%3Atexts`;
+  const wikiSlug = encodeURIComponent(titleTopic.replace(/\s+/g, '_'));
+  const directWikiPdf = `https://en.wikipedia.org/api/rest_v1/page/pdf/${wikiSlug}`;
 
   return {
-    title: `The Comprehensive Guide to ${titleTopic}`,
-    book_title: `The Comprehensive Guide to ${titleTopic}`,
-    author: "Open-Access Computing Archive",
+    title: `${titleTopic} — Reference PDF`,
+    book_title: `${titleTopic} — Reference PDF`,
+    author: "Open Knowledge Foundation",
     year: "2025 Edition",
     edition_or_year: "2025 Edition",
-    description: `Comprehensive open-access reference text covering foundational architecture, mathematical models, implementation blueprints, and design trade-offs for ${titleTopic}.`,
-    whyRecommended: `Widely recommended textbook resource providing full conceptual coverage, interview questions, and practical code solutions for ${titleTopic}.`,
-    why_recommended: `Widely recommended textbook resource providing full conceptual coverage, interview questions, and practical code solutions for ${titleTopic}.`,
-    readUrl: readLink,
-    read_url: readLink,
-    free_source_url: readLink,
-    pdfUrl: pdfLink,
-    pdf_url: pdfLink,
-    pdf_download_url: pdfLink,
-    format: "Free Full-Text Online Book & PDF",
-    topics: [`${titleTopic} Fundamentals`, "Core Architecture", "Algorithm Efficiency", "Interview Q&A"],
-    topics_covered: [`${titleTopic} Fundamentals`, "Core Architecture", "Algorithm Efficiency", "Interview Q&A"]
+    description: `Direct printable PDF reference covering core concepts and architecture of ${titleTopic}.`,
+    whyRecommended: `Provides direct PDF reference coverage for ${titleTopic}.`,
+    why_recommended: `Provides direct PDF reference coverage for ${titleTopic}.`,
+    readUrl: directWikiPdf,
+    read_url: directWikiPdf,
+    free_source_url: directWikiPdf,
+    pdfUrl: directWikiPdf,
+    pdf_url: directWikiPdf,
+    pdf_download_url: directWikiPdf,
+    format: "Direct PDF Document",
+    topics: [`${titleTopic} Fundamentals`, "Core Architecture", "Interview Q&A"],
+    topics_covered: [`${titleTopic} Fundamentals`, "Core Architecture", "Interview Q&A"]
   };
 }
 
 export function fetchSlideSharePresentations(query, maxResults = 4) {
   const cleanQ = (query || 'Technical Concept').trim();
   const cleanTopic = cleanQ.replace(/[^a-zA-Z0-9\s]/g, '').trim() || 'Technical Concept';
-  const encodedQ = encodeURIComponent(cleanTopic);
   const wikiSlug = encodeURIComponent(cleanTopic.replace(/\s+/g, '_'));
+  const directWikiPdf = `https://en.wikipedia.org/api/rest_v1/page/pdf/${wikiSlug}`;
 
   const slideDecks = [
     {
-      title: `${cleanTopic} — Complete Presentation & Slide Deck [PPTX / PDF]`,
-      category: '📊 SlideShare Presentation Deck',
-      domain: 'slideshare.net',
-      displayUrl: `https://www.slideshare.net/search?q=${encodedQ}&filetype=presentations`,
-      author: 'SlideShare Verified Technical Author',
-      rating: '4.9 ★ (Top Rated)',
-      downloads: '52.4k views • 45 slides • 98% Positive',
-      desc: `Complete presentation deck explaining core concepts, diagrams, architecture flowcharts, and viva questions on ${cleanTopic}.`,
-      url: `https://www.slideshare.net/search?q=${encodedQ}&filetype=presentations`,
-      format: 'PPTX / PDF'
-    },
-    {
-      title: `Tech Conference Talk Slides: Deep Dive into ${cleanTopic} [Slides]`,
-      category: '🎤 SpeakerDeck Slide Deck',
-      domain: 'speakerdeck.com',
-      displayUrl: `https://speakerdeck.com/search?q=${encodedQ}`,
-      author: 'Software Architecture Conference',
-      rating: '4.8 ★',
-      downloads: '31.2k views • Conference Slides',
-      desc: `Conference slide deck breaking down system architecture, real-world trade-offs, and production engineering lessons for ${cleanTopic}.`,
-      url: `https://speakerdeck.com/search?q=${encodedQ}`,
-      format: 'PPT / Slides'
-    },
-    {
-      title: `${cleanTopic} — Full Reference Curriculum & Printable Document (PDF)`,
-      category: '📄 Printable Reference Document',
+      title: `${cleanTopic} — Full Reference Curriculum (Direct PDF)`,
+      category: '📄 Printable Reference PDF',
       domain: 'wikipedia.org',
-      displayUrl: `https://en.wikipedia.org/api/rest_v1/page/pdf/${wikiSlug}`,
+      displayUrl: directWikiPdf,
       author: 'Open Knowledge Foundation',
       rating: '4.9 ★',
-      downloads: 'Official Verified Document',
-      desc: `Comprehensive printable encyclopedic document covering theoretical background, historical development, and architectural principles of ${cleanTopic}.`,
-      url: `https://en.wikipedia.org/api/rest_v1/page/pdf/${wikiSlug}`,
-      format: 'PDF Document'
-    },
-    {
-      title: `Awesome ${cleanTopic} Placement Formula Sheet & Interview Docs`,
-      category: '📝 GitHub Study Notes & Cheat Sheet',
-      domain: 'github.com',
-      displayUrl: `https://github.com/search?q=${encodedQ}+cheat+sheet+notes`,
-      author: 'Placement Engineering Community',
-      rating: '4.9 ★',
-      downloads: '12.8k Stars on GitHub',
-      desc: `Open-source curated study sheet, algorithm time complexities, code templates, and interview prep questions for ${cleanTopic}.`,
-      url: `https://github.com/search?q=${encodedQ}+cheat+sheet+notes`,
-      format: 'DOC / Markdown / PDF'
+      downloads: 'Direct PDF Document',
+      desc: `Direct downloadable PDF covering theoretical background and architectural principles of ${cleanTopic}.`,
+      url: directWikiPdf,
+      format: 'Direct PDF'
     }
   ];
 

@@ -423,40 +423,33 @@ def _discover_web_pdfs(query: str, limit: int = 8) -> List[Dict[str, Any]]:
             print("Google PDF discovery note:", e)
 
     if len(candidates) < limit and DDGS is not None:
-        search_queries = [
-            f"{query} filetype:pdf",
-            f"{query} lecture notes OR cheat sheet filetype:pdf",
-        ]
-        for sq in search_queries:
-            if len(candidates) >= limit:
-                break
-            try:
-                with DDGS(timeout=3.5) as ddgs:
-                    rows = list(ddgs.text(sq, max_results=limit))
-                for idx, r in enumerate(rows):
-                    link = (r.get("href") or r.get("url") or "").strip()
-                    if not link or link in seen_urls or not _is_direct_pdf_url(link):
-                        continue
-                    seen_urls.add(link)
-                    domain = _extract_domain(link)
-                    candidates.append({
-                        "pdf_id": f"ddgpdf-{len(candidates)}",
-                        "pdf_title": (r.get("title") or query).replace("[PDF]", "").strip(),
-                        "category": "🎓 University / Verified PDF" if (".edu" in domain or ".ac." in domain) else "📄 Direct Technical PDF",
-                        "doc_format": "Direct PDF",
-                        "domain": domain,
-                        "author": domain,
-                        "pages": "PDF Document",
-                        "rating": "4.8 ★",
-                        "downloads": "Direct PDF File",
-                        "description_snippet": (r.get("body") or f"Direct PDF resource on {query}.").strip(),
-                        "view_url": link,
-                        "download_url": link,
-                        "is_ppt": False,
-                        "is_pdf": True,
-                    })
-            except Exception as e:
-                print("DDGS PDF discovery note:", e)
+        try:
+            with DDGS(timeout=2.5) as ddgs:
+                rows = list(ddgs.text(f"{query} filetype:pdf", max_results=limit))
+            for r in rows:
+                link = (r.get("href") or r.get("url") or "").strip()
+                if not link or link in seen_urls or not _is_direct_pdf_url(link):
+                    continue
+                seen_urls.add(link)
+                domain = _extract_domain(link)
+                candidates.append({
+                    "pdf_id": f"ddgpdf-{len(candidates)}",
+                    "pdf_title": (r.get("title") or query).replace("[PDF]", "").strip(),
+                    "category": "🎓 University / Verified PDF" if (".edu" in domain or ".ac." in domain) else "📄 Direct Technical PDF",
+                    "doc_format": "Direct PDF",
+                    "domain": domain,
+                    "author": domain,
+                    "pages": "PDF Document",
+                    "rating": "4.8 ★",
+                    "downloads": "Direct PDF File",
+                    "description_snippet": (r.get("body") or f"Direct PDF resource on {query}.").strip(),
+                    "view_url": link,
+                    "download_url": link,
+                    "is_ppt": False,
+                    "is_pdf": True,
+                })
+        except Exception as e:
+            print("DDGS PDF discovery note:", e)
 
     return candidates[:limit]
 
@@ -621,19 +614,25 @@ def fetch_multiformat_documents(query: str, top_k: int = 6) -> List[Dict[str, An
     if not clean_q:
         return []
 
-    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import ThreadPoolExecutor, wait
 
     all_candidates: List[Dict[str, Any]] = []
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        f_oa = pool.submit(_discover_openalex_pdfs, clean_q, 6)
-        f_s2 = pool.submit(_discover_semantic_scholar_pdfs, clean_q, 6)
-        f_ax = pool.submit(_discover_arxiv_pdfs, clean_q, 4)
-        f_web = pool.submit(_discover_web_pdfs, clean_q, 5)
-        for fut in (f_oa, f_s2, f_ax, f_web):
+    pool = ThreadPoolExecutor(max_workers=4)
+    try:
+        futures = [
+            pool.submit(_discover_openalex_pdfs, clean_q, 6),
+            pool.submit(_discover_semantic_scholar_pdfs, clean_q, 6),
+            pool.submit(_discover_arxiv_pdfs, clean_q, 4),
+            pool.submit(_discover_web_pdfs, clean_q, 5),
+        ]
+        done, _ = wait(futures, timeout=4.5)
+        for fut in done:
             try:
-                all_candidates.extend(fut.result(timeout=4.5))
+                all_candidates.extend(fut.result())
             except Exception:
                 pass
+    finally:
+        pool.shutdown(wait=False)
 
     if all_candidates:
         try:
@@ -677,11 +676,20 @@ class PdfPreparationEngine:
         start_time = time.time()
         clean_query = (query or "").strip() or "Computer Science Concepts"
 
-        # 1. Direct PDFs discovered from internet + verified + CrossEncoder/BM25 reranked
-        documents = fetch_multiformat_documents(clean_query, top_k=top_k)
-
-        # 2. Live Free Books from OpenLibrary (direct Archive.org PDF links)
-        library_books = fetch_open_library_books(clean_query, limit=3)
+        # Run direct PDF discovery + OpenLibrary books in parallel without blocking
+        from concurrent.futures import ThreadPoolExecutor, wait
+        pool = ThreadPoolExecutor(max_workers=2)
+        try:
+            f_docs = pool.submit(fetch_multiformat_documents, clean_query, top_k)
+            f_books = pool.submit(fetch_open_library_books, clean_query, 3)
+            wait([f_docs, f_books], timeout=10.0)
+            documents = f_docs.result() if f_docs.done() else fetch_multiformat_documents(clean_query, top_k)
+            try:
+                library_books = f_books.result() if f_books.done() else []
+            except Exception:
+                library_books = []
+        finally:
+            pool.shutdown(wait=False)
 
         # 3. Recommended Free Online Book (use catalog or top verified direct PDF)
         ai_book = find_ai_recommended_book(clean_query)

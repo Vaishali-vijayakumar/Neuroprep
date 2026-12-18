@@ -138,7 +138,7 @@ export default function CompletedModule({ userEmail = 'guest' }) {
 
   const uniqueStrengths = Array.from(new Set(currentReport.strengths || [])).filter(Boolean);
   const uniqueWeaknesses = Array.from(new Set(currentReport.weaknesses || currentReport.weak_areas || [])).filter(Boolean);
-  const isCoding = currentConfig.trackId === 'dsa' || currentConfig.trackId === 'coding';
+  const isCoding = currentConfig.trackId === 'dsa' || currentConfig.trackId === 'coding' || currentConfig.trackId === 'system_design' || currentConfig.trackId === 'lld';
 
   // ── Track-specific evaluation rubric ───────────────────────────────────────
   const sk = currentReport.skillScores || {};

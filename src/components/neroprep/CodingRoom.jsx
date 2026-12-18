@@ -3,6 +3,7 @@ import Editor from '@monaco-editor/react';
 import { executeCodeOnline } from '../../services/compilerService';
 import { getProblemData } from '../../data/problemData';
 import { DSA_CATEGORIES } from '../../data/dsaPatternsData';
+import { SYSTEM_DESIGN_INTERVIEW_SETS } from '../../data/systemDesignProblemsData';
 import useInterviewStore from '../../store/interviewStore';
 import { DSAScoringEngine } from './engines/DSAScoringEngine';
 import CodingFeedback from './CodingFeedback';
@@ -305,7 +306,8 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  // Select ONE fixed set of 2 problems for the entire interview session
  const fixedSetRef = useRef(null);
  if (!fixedSetRef.current) {
- let sets = CURATED_DSA_INTERVIEW_SETS;
+ const isSystemDesign = config?.trackId === 'system_design' || config?.trackId === 'lld';
+ let sets = isSystemDesign ? SYSTEM_DESIGN_INTERVIEW_SETS : CURATED_DSA_INTERVIEW_SETS;
  if (config?.difficulty && config.difficulty !== 'Mixed' && config.difficulty !== 'Adaptive AI') {
  const diffSets = sets.filter((s) => s.problems.some((p) => p.difficulty?.toLowerCase() === config.difficulty.toLowerCase()));
  if (diffSets.length > 0) sets = diffSets;
@@ -324,7 +326,7 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  const _loadProblem = (qItem, lang = 'Python') => {
  if (!qItem) return;
  setCurrentQ(qItem);
- const pData = getProblemData(qItem.title, { id: qItem.patternId, name: qItem.patternName }, { id: qItem.categoryId, name: qItem.categoryName });
+ const pData = (qItem.description && qItem.testCases) ? qItem : getProblemData(qItem.title, { id: qItem.patternId, name: qItem.patternName }, { id: qItem.categoryId, name: qItem.categoryName });
  setProblemData(pData);
 
  const langKey = LANG_CODE_KEY[lang] || 'Python';

@@ -77,7 +77,7 @@ export default function InterviewRoom() {
   const trackId = String(config?.trackId || 'default').toLowerCase();
   const persona = TRACK_PERSONAS[trackId] || TRACK_PERSONAS.default || { name: 'MORGAN', title: 'AI Interviewer' };
   const stages = TRACK_STAGES[trackId] || TRACK_STAGES.default || ['Introduction', 'Core Questions', 'Wrap-up'];
-  const isCoding = trackId === 'coding' || trackId === 'dsa';
+  const isCoding = trackId === 'coding' || trackId === 'dsa' || trackId === 'system_design' || trackId === 'lld';
 
   // Engine refs
   const voiceRef = useRef(null);

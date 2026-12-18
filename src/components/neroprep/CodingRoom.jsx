@@ -396,21 +396,23 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  .replace(/,\s*/g, ',')
  .toLowerCase();
 
- const results = await Promise.all(testCases.map(async (tc) => {
+ const results = [];
+ for (const tc of testCases) {
  try {
  const res = await executeCodeOnline(code, langKey, tc.input, currentQ);
  if (res.error && !res.output) {
- return { id: tc.id, passed: false, actual: res.error, executionTime: res.executionTime };
+ results.push({ id: tc.id, passed: false, actual: res.error, executionTime: res.executionTime });
+ continue;
  }
  const actual = (res.output || '').trim();
  const normActual = normalize(actual);
  const normExpected = normalize(tc.expected);
  const passed = normActual === normExpected || normActual.includes(normExpected);
- return { id: tc.id, passed, actual: actual || '(no output)', executionTime: res.executionTime };
+ results.push({ id: tc.id, passed, actual: actual || '(no output)', executionTime: res.executionTime });
  } catch (err) {
- return { id: tc.id, passed: false, actual: `Error: ${err.message}` };
+ results.push({ id: tc.id, passed: false, actual: `Error: ${err.message}` });
  }
- }));
+ }
 
  return results;
  }, [code, language, problemData, currentQ]);

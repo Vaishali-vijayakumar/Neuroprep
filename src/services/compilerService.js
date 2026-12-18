@@ -1230,9 +1230,14 @@ export async function executeCodeOnline(code, language = 'python', stdin = '', p
       }
 
       const ms = Math.round(performance.now() - startTime);
-      const rawErr = aiErr?.name === 'AbortError'
-        ? 'Execution timed out. Please try again.'
-        : (aiErr?.message || wandboxErr?.message || 'Execution timed out or network error.');
+      const errMsg = wandboxErr?.message || aiErr?.message || '';
+      const isAbort =
+        aiErr?.name === 'AbortError' ||
+        wandboxErr?.name === 'AbortError' ||
+        /abort/i.test(errMsg);
+      const rawErr = isAbort
+        ? 'Execution timed out. Please ensure the backend server is running or try again.'
+        : (errMsg || 'Execution timed out or network error.');
       return {
         ok: false,
         output: '',

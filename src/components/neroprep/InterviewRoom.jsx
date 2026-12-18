@@ -1052,26 +1052,56 @@ export default function InterviewRoom() {
  ? Math.round(answeredReviews.reduce((sum, item) => sum + item.score, 0) / answeredReviews.length)
  : (questionReviews.length > 0 && questionReviews[0].score > 0 ? questionReviews[0].score : 0);
 
- // Dynamic penalty deductions
- const cogPenalty = (stressIndex || 0) > 70 ? 8 : (stressIndex || 0) > 45 ? 4 : 0;
- const tabPenalty = tabSwitchCount * 10;
-  const phonePenalty = (faceTelemetry.phoneAlerts || 0) * 12;
-  const totalPenalty = cogPenalty + tabPenalty + phonePenalty;
+ // Separate Technical Content (70%) and Cognitive & Composure (30%) scoring
+ const techContentScore = Math.max(0, Math.min(100, Math.round(
+   engineReport.question_audit_score != null ? engineReport.question_audit_score : rawScore
+ )));
+ const eyeScore = faceTelemetry.eyeContact != null ? faceTelemetry.eyeContact : 90;
+ const calmScore = Math.max(0, Math.min(100, 100 - (stressIndex || 25)));
+ const cognitiveScore = Math.max(0, Math.min(100, Math.round(eyeScore * 0.5 + calmScore * 0.5)));
 
-  const avgScore = rawScore > 0 ? Math.max(0, Math.min(100, rawScore - totalPenalty)) : 0;
+ const tabPenalty = tabSwitchCount * 10;
+ const phonePenalty = (faceTelemetry.phoneAlerts || 0) * 12;
+ const gazePenalty = (faceTelemetry.gazeViolations || 0) * 5;
+ const totalPenalty = tabPenalty + phonePenalty + gazePenalty;
+
+ const weightedBase = Math.round(techContentScore * 0.70 + cognitiveScore * 0.30);
+ const avgScore = rawScore > 0 ? Math.max(0, Math.min(100, weightedBase - totalPenalty)) : 0;
+
+ const simpleNextSteps = [];
+ if (techContentScore < 70) {
+   simpleNextSteps.push('Brush up on the main concepts for this role and practice explaining each answer with 1 clear example.');
+ } else {
+   simpleNextSteps.push('Your technical answers were solid—keep practicing harder follow-up questions to stay sharp.');
+ }
+ if (cognitiveScore < 70) {
+   simpleNextSteps.push('Pause for 2 seconds before answering, keep your eyes on the screen, and speak at a steady, relaxed pace.');
+ } else {
+   simpleNextSteps.push('You stayed calm and focused on camera—keep using that same steady pace in real interviews.');
+ }
+ if (tabSwitchCount > 0 || (faceTelemetry.phoneAlerts || 0) > 0 || (faceTelemetry.gazeViolations || 0) > 0) {
+   simpleNextSteps.push('Avoid switching tabs, looking off-screen, or checking your phone during the interview so your session stays clean.');
+ } else {
+   simpleNextSteps.push('Great focus during the session—no screen or device distractions were detected.');
+ }
 
   const localReport = {
     ...engineReport,
-    overall_score: engineReport.overall_score != null ? engineReport.overall_score : avgScore,
-    question_audit_score: engineReport.question_audit_score != null ? engineReport.question_audit_score : rawScore,
-    rubric_avg_score: engineReport.rubric_avg_score != null ? engineReport.rubric_avg_score : rawScore,
-    biometrics_score: engineReport.biometrics_score != null ? engineReport.biometrics_score : 85,
-    base_score: engineReport.base_score != null ? engineReport.base_score : rawScore,
-    code_score: engineReport.question_audit_score != null ? engineReport.question_audit_score : rawScore,
-    cognitive_penalty: engineReport.cognitive_penalty != null ? engineReport.cognitive_penalty : cogPenalty,
+    overall_score: avgScore,
+    technical_content_score: techContentScore,
+    cognitive_composure_score: cognitiveScore,
+    technical_weight: 70,
+    cognitive_weight: 30,
+    simple_next_steps: simpleNextSteps,
+    question_audit_score: techContentScore,
+    rubric_avg_score: techContentScore,
+    biometrics_score: cognitiveScore,
+    base_score: weightedBase,
+    code_score: techContentScore,
+    cognitive_penalty: 0,
     tab_switch_penalty: tabPenalty,
     phone_penalty: phonePenalty,
-    total_penalties: engineReport.total_penalties != null ? engineReport.total_penalties : totalPenalty,
+    total_penalties: totalPenalty,
     tabSwitchViolations: tabSwitchCount,
     phoneUseCount: faceTelemetry.phoneAlerts || 0,
     phoneAlertsCount: faceTelemetry.phoneAlerts || 0,
@@ -1085,7 +1115,7 @@ export default function InterviewRoom() {
     hire_recommendation: engineReport.hire_recommendation || (avgScore >= 88 ? 'Strong Yes — High Potential' : avgScore >= 75 ? 'Yes — Ready for Next Round' : avgScore >= 50 ? 'Consider — With Focus on Weak Areas' : 'No — Needs Preparation'),
     skillScores: engineReport.skillScores || {},
     evaluationMatrix: engineReport.evaluationMatrix || [],
-    technical_score: engineReport.overall_score != null ? engineReport.overall_score : avgScore,
+    technical_score: techContentScore,
     communication_score: Math.max(0, Math.min(100, (engineReport.communication_score || avgScore) - tabPenalty)),
     grammar_score: engineReport.grammar_score || 85,
     confidence_score: engineReport.confidence_score || Math.min(100, Math.max(20, 100 - (stressIndex || 0) - totalPenalty)),

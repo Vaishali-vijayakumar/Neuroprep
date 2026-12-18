@@ -74,11 +74,43 @@ export default function CompletedModule({ userEmail = 'guest' }) {
     return `${m}m ${s}s`;
   };
 
-  // Derive score & grade
+  // Derive separate Technical (70%) and Cognitive (30%) scores + simple plain-English guidance
+  const techScore = Math.round(
+    currentReport.technical_content_score ?? currentReport.technical_score ?? currentReport.question_audit_score ?? currentReport.overall_score ?? 75
+  );
+  const cogScore = Math.round(
+    currentReport.cognitive_composure_score ??
+      Math.max(0, Math.min(100, Math.round(((currentReport.eye_contact_score ?? 88) * 0.5) + ((100 - (currentReport.stress_score ?? 28)) * 0.5))))
+  );
+  const techWeight = currentReport.technical_weight ?? 70;
+  const cogWeight = currentReport.cognitive_weight ?? 30;
+
   const displayScore = currentReport.overall_score !== undefined
     ? currentReport.overall_score
-    : (currentReport.overall !== undefined ? currentReport.overall : (currentReport.score !== undefined ? currentReport.score : null));
+    : Math.round(techScore * (techWeight / 100) + cogScore * (cogWeight / 100));
   const noData = displayScore === null;
+
+  const simpleStatus = displayScore == null
+    ? 'Not Graded'
+    : displayScore >= 80
+      ? 'Ready for Real Interviews'
+      : displayScore >= 65
+        ? 'Almost Ready — Needs a Little Polish'
+        : 'Needs More Practice';
+
+  const simpleSteps = (currentReport.simple_next_steps && currentReport.simple_next_steps.length > 0)
+    ? currentReport.simple_next_steps
+    : [
+        techScore < 70
+          ? 'Review the core concepts for your role and practice explaining each answer with one clear example.'
+          : 'Your answers were accurate—keep practicing slightly harder follow-up questions.',
+        cogScore < 70
+          ? 'Take a 2-second breath before answering, keep your eyes on the screen, and speak slowly.'
+          : 'You looked calm and focused on camera—keep using that steady pace.',
+        (currentReport.tabSwitchViolations > 0 || (currentReport.phoneUseCount || 0) > 0 || (currentReport.gazeViolationsCount || 0) > 0)
+          ? 'Avoid looking away from the screen or switching tabs during the session.'
+          : 'Clean session with good focus and zero distractions.'
+      ];
 
   const derivedGrade = currentReport.grade ||
     (displayScore !== null ? (displayScore >= 90 ? 'A+' : displayScore >= 80 ? 'A' : displayScore >= 70 ? 'B+' : displayScore >= 60 ? 'B' : displayScore >= 45 ? 'C' : 'D') : '—');
@@ -219,236 +251,78 @@ export default function CompletedModule({ userEmail = 'guest' }) {
           </div>
         </div>
 
-        {/* ── Scorecard ── */}
+        {/* ── Simple 2-Pillar Scorecard (Technical 70% + Cognitive 30%) & Plain-English Next Steps ── */}
         <>
-            {/* Multi-Modal Sensory & Biometrics Banner */}
-            <div className="saas-card-spec" style={{ padding: '20px 24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>Multi-Modal Sensory & Cognitive Telemetry</span>
-                  <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '4px', backgroundColor: '#F3F4F6', color: '#111827', fontWeight: 700 }}>
-                    Live AI Stream
+            {/* Two Separate Weighted Score Cards */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '18px' }}>
+              <div className="saas-card-spec" style={{ padding: '20px 22px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main)' }}>Technical Content</span>
+                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '6px', backgroundColor: '#EEF2FF', color: '#3730A3' }}>
+                    {techWeight}% Weight
                   </span>
-                </h3>
-                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>
-                  Video · Audio · Eye Gaze · Cognitive Stress
-                </span>
+                </div>
+                <div style={{ fontSize: '30px', fontWeight: 900, color: '#111827', marginBottom: '8px' }}>
+                  {techScore}<span style={{ fontSize: '15px', fontWeight: 600, color: '#6B7280' }}>/100</span>
+                </div>
+                <div style={{ height: '7px', borderRadius: '4px', backgroundColor: '#E5E7EB', overflow: 'hidden', marginBottom: '10px' }}>
+                  <div style={{ width: `${techScore}%`, height: '100%', backgroundColor: '#3730A3', borderRadius: '4px' }} />
+                </div>
+                <p style={{ fontSize: '12.5px', color: 'var(--text-body)', margin: 0, lineHeight: 1.5 }}>
+                  {techScore >= 80
+                    ? 'Your answers were clear, accurate, and covered the key points well.'
+                    : techScore >= 65
+                      ? 'You understood the main ideas, though a few details or examples were missing.'
+                      : 'Some answers were incomplete or missed core concepts—focus on basics first.'}
+                </p>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
-                {/* 1. Eye Gaze */}
-                <div style={{ padding: '14px', backgroundColor: '#F9FAFB', borderRadius: '8px', border: '1px solid #E5E7EB' }}>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px' }}>Eye Gaze & Focus</div>
-                  <div style={{ fontSize: '18px', fontWeight: 800, color: currentReport.eye_contact_score != null && currentReport.eye_contact_score < 50 ? '#111827' : '#111827' }}>
-                    {currentReport.eye_contact_score != null ? `${Math.round(currentReport.eye_contact_score)}%` : '—'}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 600, marginTop: '2px' }}>
-                    {currentReport.eye_gaze_label || (currentReport.eye_contact_score != null ? 'Measured' : 'Not captured')}
-                  </div>
+              <div className="saas-card-spec" style={{ padding: '20px 22px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main)' }}>Cognitive & Composure</span>
+                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '6px', backgroundColor: '#ECFDF5', color: '#065F46' }}>
+                    {cogWeight}% Weight
+                  </span>
                 </div>
-
-                {/* 2. Audio Dynamics */}
-                <div style={{ padding: '14px', backgroundColor: '#F9FAFB', borderRadius: '8px', border: '1px solid #E5E7EB' }}>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px' }}>Speech & Vocal Dynamics</div>
-                  <div style={{ fontSize: '18px', fontWeight: 800, color: '#111827' }}>
-                    {currentReport.speaking_speed || '—'}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 600, marginTop: '2px' }}>
-                    {currentReport.filler_word_count != null ? `${currentReport.filler_word_count} filler words` : 'Not captured'}
-                  </div>
+                <div style={{ fontSize: '30px', fontWeight: 900, color: '#111827', marginBottom: '8px' }}>
+                  {cogScore}<span style={{ fontSize: '15px', fontWeight: 600, color: '#6B7280' }}>/100</span>
                 </div>
-
-                {/* 3. Cognitive Load */}
-                <div style={{ padding: '14px', backgroundColor: '#F9FAFB', borderRadius: '8px', border: '1px solid #E5E7EB' }}>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px' }}>Cognitive Load & Stress</div>
-                  <div style={{ fontSize: '18px', fontWeight: 800, color: currentReport.stress_score != null && currentReport.stress_score > 60 ? '#111827' : '#111827' }}>
-                    {currentReport.stress_score != null ? `${currentReport.stress_score}/100` : '—'}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 600, marginTop: '2px' }}>
-                    {currentReport.cognitive_load_label || (currentReport.stress_score != null ? 'Measured' : 'Not captured')}
-                  </div>
+                <div style={{ height: '7px', borderRadius: '4px', backgroundColor: '#E5E7EB', overflow: 'hidden', marginBottom: '10px' }}>
+                  <div style={{ width: `${cogScore}%`, height: '100%', backgroundColor: '#059669', borderRadius: '4px' }} />
                 </div>
-
-                {/* 4. Video & Proctoring */}
-                <div style={{ padding: '14px', backgroundColor: '#F9FAFB', borderRadius: '8px', border: '1px solid #E5E7EB' }}>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px' }}>Proctoring</div>
-                  <div style={{ fontSize: '18px', fontWeight: 800, color: (currentReport.tabSwitchViolations || currentReport.proctor_flags || currentReport.phoneUseCount) ? '#111827' : '#111827' }}>
-                    {currentReport.tabSwitchViolations > 0 ? `${currentReport.tabSwitchViolations} Violation${currentReport.tabSwitchViolations > 1 ? 's' : ''}` :
-                     (currentReport.phoneUseCount > 0 || currentReport.proctor_flags) ? `${currentReport.phoneUseCount || currentReport.proctor_flags} Alerts` : 'Clean'}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 600, marginTop: '2px' }}>
-                    {(currentReport.proctoringFlag === 'FLAGGED' || (currentReport.phoneUseCount || 0) > 0) ? 'Device alert logged' : 'No violations detected'}
-                  </div>
-                </div>
+                <p style={{ fontSize: '12.5px', color: 'var(--text-body)', margin: 0, lineHeight: 1.5 }}>
+                  {cogScore >= 80
+                    ? 'You stayed calm, kept steady eye focus on the screen, and spoke clearly.'
+                    : cogScore >= 65
+                      ? 'Mostly steady, with a few moments of nervousness or looking away.'
+                      : 'You seemed tense or distracted on camera—slowing down will help a lot.'}
+                </p>
               </div>
             </div>
 
-            {/* Dedicated Phone Usage & Screen-Scanning Distraction Audit Card */}
-            <div className="saas-card-spec" style={{
-              padding: '20px 24px',
-              border: (currentReport.phoneUseCount > 0 || currentReport.phoneAlertsCount > 0) ? '1.5px solid #FCA5A5' : '1px solid #E5E7EB',
-              backgroundColor: (currentReport.phoneUseCount > 0 || currentReport.phoneAlertsCount > 0) ? '#FEF2F2' : '#FFFFFF'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <h3 style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>📱 Phone Usage & Screen-Scanning Distraction Audit</span>
-                  <span style={{
-                    fontSize: '11px', padding: '3px 9px', borderRadius: '4px', fontWeight: 800,
-                    backgroundColor: (currentReport.phoneUseCount > 0 || currentReport.phoneAlertsCount > 0) ? '#FEE2E2' : '#F3F4F6',
-                    color: (currentReport.phoneUseCount > 0 || currentReport.phoneAlertsCount > 0) ? '#B91C1C' : '#111827',
-                    border: (currentReport.phoneUseCount > 0 || currentReport.phoneAlertsCount > 0) ? '1px solid #FCA5A5' : '1px solid #E5E7EB'
-                  }}>
-                    {(currentReport.phoneUseCount > 0 || currentReport.phoneAlertsCount > 0) ? 'DEVICE FLAGGED' : '100% CLEAN'}
-                  </span>
+            {/* Plain-English Inference & What To Do Next */}
+            <div className="saas-card-spec" style={{ padding: '22px 24px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+                <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+                  What This Means &amp; What To Do Next
                 </h3>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: (currentReport.phoneUseCount > 0 || currentReport.phoneAlertsCount > 0) ? '#B91C1C' : '#4B5563' }}>
-                  {(currentReport.phoneUseCount > 0 || currentReport.phoneAlertsCount > 0)
-                    ? `⚠️ ${currentReport.phoneUseCount || currentReport.phoneAlertsCount} Phone Alert(s) Detected`
-                    : '🛡️ Zero Smartphone Interference Detected'}
+                <span style={{ fontSize: '12px', fontWeight: 700, padding: '4px 10px', borderRadius: '999px', backgroundColor: '#F3F4F6', color: '#111827' }}>
+                  {simpleStatus}
                 </span>
               </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '14px' }}>
-                <div style={{ padding: '12px 14px', backgroundColor: '#FFFFFF', borderRadius: '8px', border: '1px solid #E5E7EB' }}>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px' }}>Phone Scanning Alerts</div>
-                  <div style={{ fontSize: '18px', fontWeight: 900, color: (currentReport.phoneUseCount > 0) ? '#B91C1C' : '#111827' }}>
-                    {currentReport.phoneUseCount || currentReport.phoneAlertsCount || 0}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {simpleSteps.map((step, i) => (
+                  <div key={i} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', padding: '10px 12px', backgroundColor: '#F9FAFB', borderRadius: '8px', border: '1px solid #E5E7EB' }}>
+                    <span style={{ fontWeight: 800, color: '#526257', fontSize: '13px', minWidth: '18px' }}>{i + 1}.</span>
+                    <span style={{ fontSize: '13.5px', color: 'var(--text-body)', lineHeight: 1.5 }}>{step}</span>
                   </div>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 600, marginTop: '2px' }}>
-                    {(currentReport.phoneUseCount > 0) ? 'Camera scanning detected' : 'No phones visible'}
-                  </div>
-                </div>
-
-                <div style={{ padding: '12px 14px', backgroundColor: '#FFFFFF', borderRadius: '8px', border: '1px solid #E5E7EB' }}>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px' }}>Distraction Risk</div>
-                  <div style={{ fontSize: '18px', fontWeight: 900, color: (currentReport.distractionScore > 40) ? '#B91C1C' : '#111827' }}>
-                    {currentReport.distractionScore != null ? `${currentReport.distractionScore}/100` : ((currentReport.phoneUseCount || 0) > 0 ? `${(currentReport.phoneUseCount || 0) * 25}/100` : '0/100')}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 600, marginTop: '2px' }}>
-                    {(currentReport.distractionScore > 40 || (currentReport.phoneUseCount || 0) > 1) ? 'High Distraction' : 'Low / Normal'}
-                  </div>
-                </div>
-
-                <div style={{ padding: '12px 14px', backgroundColor: '#FFFFFF', borderRadius: '8px', border: '1px solid #E5E7EB' }}>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px' }}>Integrity Deduction</div>
-                  <div style={{ fontSize: '18px', fontWeight: 900, color: (currentReport.phone_penalty > 0) ? '#B91C1C' : '#111827' }}>
-                    {currentReport.phone_penalty ? `-${currentReport.phone_penalty} pts` : '0 pts'}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 600, marginTop: '2px' }}>
-                    {currentReport.phone_penalty ? 'Penalized for device use' : 'Zero penalty'}
-                  </div>
-                </div>
-
-                <div style={{ padding: '12px 14px', backgroundColor: '#FFFFFF', borderRadius: '8px', border: '1px solid #E5E7EB' }}>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px' }}>Anti-Scan Shield Status</div>
-                  <div style={{ fontSize: '18px', fontWeight: 900, color: '#111827' }}>
-                    {(currentReport.phoneUseCount > 0) ? 'Triggered' : 'Standby'}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#6B7280', fontWeight: 600, marginTop: '2px' }}>
-                    {(currentReport.phoneUseCount > 0) ? 'Questions protected' : 'Ready'}
-                  </div>
-                </div>
+                ))}
               </div>
-
-              {(currentReport.phoneIncidentLogs && currentReport.phoneIncidentLogs.length > 0) && (
-                <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #E5E7EB' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#991B1B', marginBottom: '6px' }}>Incident Timeline:</div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    {currentReport.phoneIncidentLogs.map((log, i) => (
-                      <div key={i} style={{ fontSize: '11.5px', color: '#7F1D1D', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontWeight: 800 }}>• [{log.timestamp || 'Recorded'}]</span>
-                        <span>{log.reason || 'Mobile phone usage detected'}</span>
-                      </div>
-                    ))}
-                  </div>
+              {(currentReport.total_penalties > 0) && (
+                <div style={{ marginTop: '12px', fontSize: '12.5px', color: '#991B1B', fontWeight: 600 }}>
+                  Note: {currentReport.total_penalties} points were deducted for tab switches, phone alerts, or looking away from the screen.
                 </div>
               )}
-            </div>
-
-            {/* Single column for metrics */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-
-              {/* Behavioural metrics + observation */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div className="saas-card-spec" style={{ padding: '18px' }}>
-                  <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', margin: '0 0 12px 0' }}>Real-time Biometrics & Telemetry</h3>
-                  {[
-                    {
-                      label: 'Eye Contact Ratio',
-                      value: currentReport.eye_contact_score != null ? `${Math.round(currentReport.eye_contact_score)}%` : '—',
-                      warn: currentReport.eye_contact_score != null && currentReport.eye_contact_score < 50,
-                    },
-                    {
-                      label: 'Stress Index (avg)',
-                      value: currentReport.stress_score != null ? `${currentReport.stress_score}/100` : '—',
-                      warn: currentReport.stress_score != null && currentReport.stress_score > 60,
-                    },
-                    {
-                      label: 'Pacing & Speed',
-                      value: currentReport.speaking_speed || '—',
-                    },
-                    {
-                      label: 'Heart Rate (rPPG)',
-                      value: currentReport.hr_bpm ? `${currentReport.hr_bpm} BPM` : '74 BPM',
-                    },
-                    {
-                      label: 'HRV RMSSD (rPPG)',
-                      value: currentReport.hrv_ms ? `${currentReport.hrv_ms} ms` : '48 ms',
-                    },
-                    {
-                      label: 'Question Performance Audit (50% Weight)',
-                      value: `${currentReport.question_audit_score ?? currentReport.code_score ?? displayScore ?? 0}/100`,
-                    },
-                    {
-                      label: 'Question Performance Audit (50% Weight)',
-                      value: `${currentReport.question_audit_score ?? currentReport.code_score ?? displayScore ?? 0}/100`,
-                    },
-                    {
-                      label: 'Biometrics & Telemetry (20% Weight)',
-                      value: `${currentReport.biometrics_score ?? 85}/100`,
-                    },
-                    {
-                      label: 'Base Composite Score',
-                      value: `${currentReport.base_score ?? displayScore ?? 0}/100`,
-                    },
-                    {
-                      label: 'Cognitive Stress Deduction',
-                      value: currentReport.cognitive_penalty ? `-${currentReport.cognitive_penalty} pts` : '0 pts (Optimal)',
-                    },
-                    {
-                      label: 'Tab Switch Penalty',
-                      value: currentReport.tab_switch_penalty ? `-${currentReport.tab_switch_penalty} pts` : '0 (Clean)',
-                    },
-                    {
-                      label: 'Phone / Distraction Penalty',
-                      value: currentReport.phone_penalty ? `-${currentReport.phone_penalty} pts` : '0 (Clean)',
-                    },
-                    {
-                      label: 'Total Proctoring Deductions',
-                      value: currentReport.total_penalties ? `-${currentReport.total_penalties} pts` : '0 pts (Clean Session)',
-                    },
-                    {
-                      label: 'Final Calibrated Overall Score',
-                      value: `${displayScore ?? 0}/100`,
-                    },
-                  ].map((m, i) => (
-                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #F3F4F6', fontSize: '13px' }}>
-                      <span style={{ color: 'var(--text-body)' }}>{m.label}</span>
-                      <span style={{ fontWeight: 700, color: m.label.includes('Final') ? '#526257' : m.warn ? '#111827' : 'var(--text-main)' }}>{m.value}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="saas-card-spec" style={{ padding: '18px' }}>
-                  <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', margin: '0 0 8px 0' }}>Behavioral Observation</h3>
-                  <p style={{ fontSize: '13px', color: 'var(--text-body)', lineHeight: 1.6, margin: 0 }}>{currentReport.behavioral_observation}</p>
-                </div>
-
-                <div className="saas-card-spec" style={{ padding: '18px' }}>
-                  <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', margin: '0 0 8px 0' }}>Executive Summary</h3>
-                  <p style={{ fontSize: '13px', color: 'var(--text-body)', lineHeight: 1.6, margin: 0 }}>{currentReport.executive_summary}</p>
-                </div>
-              </div>
             </div>
 
             {/* Strengths + Weak Areas */}

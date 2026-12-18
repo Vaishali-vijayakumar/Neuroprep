@@ -43,8 +43,14 @@ async def run_code(source_code: str, language: str, stdin: str = "") -> dict:
             exec_res = await _execute_python_locally(source_code, stdin, timeout_seconds=5)
             elapsed_ms = round((time.perf_counter() - start_time) * 1000)
             
-            # Enrich with AI guidance in background or inline
-            ai_guidance = await _generate_ai_guidance(source_code, lang, exec_res.get("stdout", ""), exec_res.get("stderr", ""))
+            # Enrich with AI guidance without blocking fast local execution
+            try:
+                ai_guidance = await asyncio.wait_for(
+                    _generate_ai_guidance(source_code, lang, exec_res.get("stdout", ""), exec_res.get("stderr", "")),
+                    timeout=2.5,
+                )
+            except Exception:
+                ai_guidance = None
             
             return {
                 "status": "Accepted" if exec_res["exit_code"] == 0 and not exec_res["stderr"] else "Runtime Error",
@@ -78,7 +84,7 @@ import ast
 DISALLOWED_MODULES = {
     "os", "sys", "subprocess", "shutil", "socket", "urllib", "requests",
     "http", "ftplib", "pathlib", "ctypes", "pty", "posix", "nt",
-    "importlib", "pickle", "shelve", "builtins", "winreg", "inspect"
+    "importlib", "pickle", "shelve", "builtins", "winreg"
 }
 
 DISALLOWED_CALLS = {

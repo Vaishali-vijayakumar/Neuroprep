@@ -56,7 +56,7 @@ function base64ToUtf8(b64) {
 // ── 1. Python LeetCode Test Harness ──────────────────────────────────────────
 export function wrapPythonCode(code, stdin = '') {
   const pyImports = `from __future__ import annotations
-import sys, os, math, json, ast, heapq, bisect, random, collections
+import math, json, ast, heapq, bisect, random, collections
 from collections import deque, defaultdict, Counter, OrderedDict
 from itertools import permutations, combinations, product, accumulate
 from functools import lru_cache, cmp_to_key, reduce
@@ -1050,10 +1050,10 @@ function executeInWorker(jsCode, stdin = '') {
 }
 
 // ── Primary Engine: Backend AI Execution & Guidance Engine (Gemini & OpenAI) ───
-async function executeOnBackendAI(preparedCode, language, stdin = '', timeoutMs = 8000) {
+async function executeOnBackendAI(preparedCode, language, stdin = '', timeoutMs = 15000) {
   const langKey = language.toLowerCase().trim();
   const ctrl = new AbortController();
-  const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+  const tid = setTimeout(() => ctrl.abort(new Error('Backend execution timed out')), timeoutMs);
 
   try {
     const res = await fetch(`${API_BASE}/api/code/run`, {
@@ -1099,12 +1099,12 @@ async function executeOnBackendAI(preparedCode, language, stdin = '', timeoutMs 
 
 
 // ── Secondary Engine: Wandbox API ─────────────────────────────────────────────
-async function executeOnWandbox(preparedCode, language, stdin = '', timeoutMs = 8000) {
+async function executeOnWandbox(preparedCode, language, stdin = '', timeoutMs = 12000) {
   const langKey = language.toLowerCase().trim();
   const cfg = WANDBOX_COMPILER_MAP[langKey] || WANDBOX_COMPILER_MAP.python;
 
   const ctrl = new AbortController();
-  const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+  const tid = setTimeout(() => ctrl.abort(new Error('Wandbox compiler timed out')), timeoutMs);
 
   try {
     const res = await fetch('https://wandbox.org/api/compile.json', {
@@ -1190,7 +1190,7 @@ export async function executeCodeOnline(code, language = 'python', stdin = '', p
 
   // Tier 1: Primary Online Engine — Backend AI Engine (Gemini & OpenAI)
   try {
-    const aiRes = await executeOnBackendAI(preparedCode, langKey, stdin, 7000);
+    const aiRes = await executeOnBackendAI(preparedCode, langKey, stdin, 15000);
     const ms = Math.round(performance.now() - startTime);
     return {
       ...aiRes,
@@ -1199,7 +1199,7 @@ export async function executeCodeOnline(code, language = 'python', stdin = '', p
   } catch (aiErr) {
     // Tier 2: Secondary Online Engine — Wandbox Real Multi-Language Compilers
     try {
-      const wandboxRes = await executeOnWandbox(preparedCode, langKey, stdin, 5000);
+      const wandboxRes = await executeOnWandbox(preparedCode, langKey, stdin, 12000);
       const ms = Math.round(performance.now() - startTime);
       return {
         ...wandboxRes,
@@ -1230,10 +1230,13 @@ export async function executeCodeOnline(code, language = 'python', stdin = '', p
       }
 
       const ms = Math.round(performance.now() - startTime);
+      const rawErr = aiErr?.name === 'AbortError'
+        ? 'Execution timed out. Please try again.'
+        : (aiErr?.message || wandboxErr?.message || 'Execution timed out or network error.');
       return {
         ok: false,
         output: '',
-        error: aiErr?.message || 'Execution timed out or network error.',
+        error: rawErr,
         status: 'Runtime Error',
         executionTime: `${ms}ms`,
         provider: 'AI Placement Execution Engine',

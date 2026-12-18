@@ -7,6 +7,7 @@
 import QUESTION_BANK from '../../../data/adaptiveQuestionBank1400.json';
 import { getTrackConfig } from '../../../data/interviewTracksData';
 import { DSA_CATEGORIES } from '../../../data/dsaPatternsData';
+import { SYSTEM_DESIGN_PROBLEMS } from '../../../data/systemDesignProblemsData';
 import { InterviewEmotionModel } from './InterviewEmotionModel';
 import { WebRAGEvaluationEngine } from './WebRAGEvaluationEngine';
 
@@ -158,6 +159,29 @@ export class AIQuestionEngine {
    * Build curated, progressive System Design (HLD & LLD) question roadmap
    */
   _buildSystemDesignQuestionPool(cfg) {
+    const problems = Object.values(SYSTEM_DESIGN_PROBLEMS).map((p, idx) => ({
+      id: `sd-code-${idx + 1}`,
+      question: `Implement "${p.title}" (${p.patternName}). ${p.description}`,
+      difficulty: p.difficulty || 'Medium',
+      topic: p.categoryName,
+      pattern: p.patternName,
+      patternId: p.patternId,
+      problemTitle: p.title,
+      approach: p.approach,
+      expectedAnswer: p.approach,
+    }));
+    const easyQs = problems.filter((q) => q.difficulty === 'Easy');
+    const medQs = problems.filter((q) => q.difficulty === 'Medium');
+    const hardQs = problems.filter((q) => q.difficulty === 'Hard');
+    return {
+      all: problems,
+      easy: easyQs.length ? easyQs : problems,
+      medium: medQs.length ? medQs : problems,
+      hard: hardQs.length ? hardQs : problems,
+    };
+  }
+
+  _unusedOldSystemDesign(cfg) {
     const systemName = (cfg.systemToDesign || 'URL Shortener (TinyURL)').trim();
     const scale = cfg.expectedScale || 'High Growth Scale (1M - 10M DAU, 5,000 QPS)';
     const focus = cfg.designFocus || 'High-Level Architecture (HLD - Distributed Systems)';

@@ -95,7 +95,7 @@ const TRACK_FIELDS = {
   hr:                { label: 'HR Interview',         fields: ['role', 'company', 'experience', 'hrPracticeTopic', 'hrInterviewTone', 'workPreference', 'joiningTime', 'aboutUser'] },
   tech:              { label: 'Technical Interview',  fields: ['role', 'company', 'experience', 'codingLang', 'techSubjects', 'techInterviewFocus', 'techInterviewTone', 'techProjects', 'aboutUser'] },
   dsa:               { label: 'DSA & Coding',         fields: ['codingLang', 'difficulty_dsa', 'timeLimitPerProblem', 'evaluationFocus', 'complexityRequirement', 'proctoringMode'] },
-  system_design:     { label: 'System Design & Architecture (HLD & LLD)', fields: ['role', 'experience', 'designFocus', 'systemToDesign', 'expectedScale', 'archPriority', 'preferredTech', 'lldPatterns', 'codingLang', 'aboutUser'] },
+  system_design:     { label: 'System Design & Architecture (HLD & LLD)', fields: ['codingLang', 'difficulty_dsa', 'timeLimitPerProblem', 'evaluationFocus', 'complexityRequirement', 'proctoringMode'] },
   behavioral:        { label: 'Behavioral & Managerial', fields: ['role', 'company', 'experience', 'teamSize', 'leadershipStyle', 'achievements', 'resume', 'jobDescription'] },
   gd:                { label: 'Group Discussion',     fields: ['gdTopic', 'industry', 'gdParticipants', 'discussionRole'] },
   group_discussion:  { label: 'Group Discussion',     fields: ['gdTopic', 'industry', 'gdParticipants', 'discussionRole'] },

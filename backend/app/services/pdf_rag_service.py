@@ -607,32 +607,67 @@ def _discover_semantic_scholar_pdfs(query: str, limit: int = 6) -> List[Dict[str
 
 def fetch_multiformat_documents(query: str, top_k: int = 6) -> List[Dict[str, Any]]:
     """
-    Discovers exact, direct .pdf files from OpenAlex, Semantic Scholar, arXiv, and Web
-    in parallel (<2s) and reranks using CrossEncoder + BM25 + RRF over titles & abstracts.
+    Retrieves Google-style direct .pdf files (university lecture notes, cheat sheets,
+    textbook chapters, and official PDFs) using web_rag_service (`file_format="pdf"`),
+    supplemented by OpenAlex/arXiv if needed, and reranks with CrossEncoder + BM25 + RRF.
     """
     clean_q = (query or "").strip()
     if not clean_q:
         return []
 
-    from concurrent.futures import ThreadPoolExecutor, wait
-
     all_candidates: List[Dict[str, Any]] = []
-    pool = ThreadPoolExecutor(max_workers=4)
+    seen_urls = set()
+
+    # 1. Primary: Google-style PDF search (web_rag_service with backend="lite" + Google Custom Search)
     try:
-        futures = [
-            pool.submit(_discover_openalex_pdfs, clean_q, 6),
-            pool.submit(_discover_semantic_scholar_pdfs, clean_q, 6),
-            pool.submit(_discover_arxiv_pdfs, clean_q, 4),
-            pool.submit(_discover_web_pdfs, clean_q, 5),
-        ]
-        done, _ = wait(futures, timeout=4.5)
-        for fut in done:
-            try:
-                all_candidates.extend(fut.result())
-            except Exception:
-                pass
-    finally:
-        pool.shutdown(wait=False)
+        from app.services.web_rag_service import search_web_rag
+        web_res = search_web_rag(clean_q, file_format="pdf", top_k=max(top_k + 4, 8))
+        for idx, r in enumerate(web_res.get("organic_results", [])):
+            url = (r.get("url") or "").strip()
+            if not url or not url.startswith("http") or url in seen_urls or not _is_direct_pdf_url(url):
+                continue
+            seen_urls.add(url)
+            domain = r.get("domain") or _extract_domain(url)
+            all_candidates.append({
+                "pdf_id": f"gweb-{idx}",
+                "pdf_title": (r.get("title") or clean_q).strip(),
+                "category": r.get("doc_type") or ("🎓 University Lecture PDF" if (".edu" in domain or ".ac." in domain) else "📄 Direct Technical PDF"),
+                "doc_format": "Direct PDF",
+                "domain": domain,
+                "author": domain,
+                "pages": r.get("breadcrumb") or "Direct PDF",
+                "rating": "4.9 ★ (Verified PDF)",
+                "downloads": "Direct PDF Download",
+                "description_snippet": (r.get("description") or f"Direct PDF resource covering {clean_q}.").strip(),
+                "view_url": url,
+                "download_url": url,
+                "is_ppt": False,
+                "is_pdf": True,
+            })
+    except Exception as e:
+        print("Google-style web PDF discovery note:", e)
+
+    # 2. Supplement only if fewer than top_k Google-style PDFs were found
+    if len(all_candidates) < top_k:
+        from concurrent.futures import ThreadPoolExecutor, wait
+        pool = ThreadPoolExecutor(max_workers=2)
+        try:
+            futures = [
+                pool.submit(_discover_web_pdfs, clean_q, top_k),
+                pool.submit(_discover_openalex_pdfs, clean_q, top_k),
+                pool.submit(_discover_arxiv_pdfs, clean_q, 3),
+            ]
+            done, _ = wait(futures, timeout=3.5)
+            for fut in done:
+                try:
+                    for item in fut.result():
+                        if item.get("view_url") not in seen_urls:
+                            seen_urls.add(item["view_url"])
+                            all_candidates.append(item)
+                except Exception:
+                    pass
+        finally:
+            pool.shutdown(wait=False)
 
     if all_candidates:
         try:

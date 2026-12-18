@@ -161,10 +161,53 @@ export default function SadTalkerRealHumanAvatar({
   const lastSpokenRef = useRef('');
   const [avatarReady, setAvatarReady] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+  const [realVideoUrl, setRealVideoUrl] = useState(null);
 
   const cleanTrackId = String(trackId || 'hr').toLowerCase();
   const persona = SADTALKER_TRACK_PERSONAS[cleanTrackId] || SADTALKER_TRACK_PERSONAS.default;
   const isSpeaking = aiStatus === 'speaking';
+
+  // Request photorealistic Hugging Face talking-head clip when speaking (seamless fallback to 3D)
+  useEffect(() => {
+    if (!isSpeaking) {
+      setRealVideoUrl(null);
+      return;
+    }
+    const text = (spokenText || '').trim();
+    if (!text) return;
+
+    let cancelled = false;
+    const apiBase = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || 'http://127.0.0.1:8000';
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 6000);
+
+    fetch(`${apiBase}/api/avatar/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: text.slice(0, 450),
+        persona_image_url: persona.posterUrl,
+        voice_gender: persona.body,
+        track_id: cleanTrackId,
+      }),
+      signal: controller.signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.success && data?.video_url) {
+          const fullUrl = data.video_url.startsWith('http') ? data.video_url : `${apiBase}${data.video_url}`;
+          setRealVideoUrl(fullUrl);
+        }
+      })
+      .catch(() => {})
+      .finally(() => clearTimeout(tid));
+
+    return () => {
+      cancelled = true;
+      clearTimeout(tid);
+      controller.abort();
+    };
+  }, [isSpeaking, spokenText, persona.posterUrl, persona.body, cleanTrackId]);
 
   // Initialize TalkingHead 3D WebGL scene and load persona GLB
   useEffect(() => {
@@ -322,6 +365,26 @@ export default function SadTalkerRealHumanAvatar({
             objectFit: 'cover',
             transform: 'scale(1.04)',
             filter: isEmpathyActive ? 'contrast(1.06) saturate(1.12)' : 'contrast(1.02)'
+          }}
+        />
+      )}
+
+      {/* Photorealistic Hugging Face Talking-Head Video Layer (when HF Space/Endpoint active) */}
+      {realVideoUrl && isSpeaking && (
+        <video
+          src={realVideoUrl}
+          autoPlay
+          playsInline
+          muted
+          onEnded={() => setRealVideoUrl(null)}
+          onError={() => setRealVideoUrl(null)}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            zIndex: 4,
           }}
         />
       )}

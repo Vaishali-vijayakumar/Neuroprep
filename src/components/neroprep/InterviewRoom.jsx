@@ -524,8 +524,8 @@ export default function InterviewRoom() {
   }, [playbackSpeed, isHeyGenStreaming, toggleMicHardware]);
   speakQuestionRef.current = speakQuestion;
 
-  // Dynamic Teleprompter: highlights the currently vocalized sentence in real time with zero text loss
-  const renderTeleprompterQuestion = (questionText, activeIdx, status) => {
+  // Render question cleanly without yellow sentence highlighting while speaking
+  const renderTeleprompterQuestion = (questionText) => {
     let qStr = questionText;
     if (qStr && typeof qStr === 'object') {
       qStr = qStr.question || qStr.text || qStr.title || qStr.prompt || '';
@@ -533,34 +533,7 @@ export default function InterviewRoom() {
     if (!qStr || typeof qStr !== 'string' || !qStr.trim()) {
       return 'Please introduce yourself and explain your academic background and key technical strengths.';
     }
-
-    // When not vocalizing, output full intact string
-    if (status !== 'speaking' || activeIdx < 0) {
-      return qStr;
-    }
-
-    const sentences = qStr.match(/[^.!?]+(?:[.!?]+|$)/g) || [qStr];
-    return sentences.map((sentence, idx) => {
-      const isCurrent = idx === activeIdx;
-      return (
-        <span
-          key={idx}
-          style={{
-            backgroundColor: isCurrent ? 'rgba(254, 243, 199, 0.95)' : 'transparent',
-            color: isCurrent ? '#92400E' : (idx < activeIdx ? '#111827' : '#1F2937'),
-            padding: isCurrent ? '2px 6px' : '0',
-            borderRadius: isCurrent ? '6px' : '0',
-            border: isCurrent ? '1px solid rgba(245, 158, 11, 0.4)' : '1px solid transparent',
-            boxShadow: isCurrent ? '0 1px 4px rgba(217, 119, 6, 0.15)' : 'none',
-            fontWeight: isCurrent ? 800 : 700,
-            transition: 'all 0.2s ease',
-            display: 'inline'
-          }}
-        >
-          {sentence}{' '}
-        </span>
-      );
-    });
+    return qStr;
   };
 
  // WebSocket hook — uses cleanupRef so _cleanupAndEnd can be defined after this hook
@@ -1266,289 +1239,12 @@ return (
     </div>
   </div>
 
-  {/* ── 2. MAIN BODY (Left: Question & Transcript | Right: Zoom Meeting Stage) ── */}
-  <div style={{ flex: 1, overflow: 'hidden', display: 'grid', gridTemplateColumns: 'minmax(380px, 44%) minmax(0, 56%)', backgroundColor: BG }}>
+  {/* ── 2. MAIN BODY (Left 62%: Full Video Meeting Stage | Right 38%: Question & Transcript) ── */}
+  <div style={{ flex: 1, overflow: 'hidden', display: 'grid', gridTemplateColumns: 'minmax(0, 62%) minmax(340px, 38%)', backgroundColor: BG }}>
 
-    {/* ── LEFT PANEL: Question Card + Candidate Transcript & Answer Input ── */}
-    <div style={{ overflowY: 'auto', padding: '18px 16px 18px 22px', display: 'flex', flexDirection: 'column', gap: '16px', backgroundColor: BG }}>
-
-      {/* ── QUESTION CARD ── */}
-      <div style={{
-        background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.98) 0%, rgba(246, 240, 234, 0.94) 100%)',
-        border: `1.5px solid ${BORDER}`,
-        borderRadius: '16px',
-        padding: '20px 22px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '12px',
-        boxShadow: 'var(--shadow-3d-card)',
-        position: 'relative',
-        overflow: 'visible',
-        flexShrink: 0,
-        width: '100%',
-        boxSizing: 'border-box'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{
-              fontSize: '12px', fontWeight: 800, color: '#374151',
-              textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'var(--font-body)',
-              backgroundColor: '#F3F4F6', padding: '4px 10px', borderRadius: '7px',
-              border: '1px solid #E5E7EB'
-            }}>
-              QUESTION {String(questionNum || 1).padStart(2, '0')}
-            </span>
-            <span style={{
-              fontSize: '11.5px', fontWeight: 700,
-              backgroundColor: '#EFF6FF', color: '#1D4ED8', padding: '4px 10px', borderRadius: '7px',
-              border: '1px solid #DBEAFE', textTransform: 'uppercase'
-            }}>
-              {trackId || 'INTERVIEW'}
-            </span>
-            {aiStatus === 'speaking' ? (
-              <span style={{ fontSize: '11.5px', color: '#D97706', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
-                Speaking
-              </span>
-            ) : aiStatus === 'listening' ? (
-              <span style={{ fontSize: '11.5px', color: '#166534', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
-                Listening
-              </span>
-            ) : null}
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={replayQuestion}
-              className="btn-secondary-spec"
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '6px',
-                padding: '6px 14px', fontSize: '12px', fontWeight: 700,
-                borderRadius: '8px', cursor: 'pointer'
-              }}
-              title="Hear the AI interviewer speak this question aloud"
-            >
-              Replay
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSkipQuestion}
-              className="btn-secondary-spec"
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '6px',
-                padding: '6px 14px', fontSize: '12px', fontWeight: 700,
-                borderRadius: '8px', cursor: 'pointer'
-              }}
-              title="Skip or proceed to the next interview question"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-
-        {/* Full Question Text */}
-        <div style={{
-          fontSize: '1.18rem',
-          fontWeight: 700,
-          color: '#111827',
-          margin: '2px 0 0 0',
-          lineHeight: 1.6,
-          fontFamily: 'var(--font-heading)',
-          whiteSpace: 'pre-wrap',
-          wordBreak: 'break-word',
-          overflowWrap: 'break-word',
-          minHeight: '44px'
-        }}>
-          {renderTeleprompterQuestion(currentQ || 'Please introduce yourself and explain your academic background and key technical strengths.', activeSentenceIdx, aiStatus)}
-        </div>
-
-        {/* Speed Selector & Tactical Pause Tip */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', paddingTop: '4px' }}>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center',
-            backgroundColor: '#FCF9F6', borderRadius: '8px',
-            border: `1px solid ${BORDER}`, padding: '2px 4px', gap: '2px'
-          }}>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', paddingLeft: '4px', paddingRight: '2px' }}>
-              Speed:
-            </span>
-            {[0.85, 1.0, 1.15].map((spd) => (
-              <button
-                key={spd}
-                type="button"
-                onClick={() => setPlaybackSpeed(spd)}
-                style={{
-                  background: playbackSpeed === spd ? 'var(--btn-sage)' : 'none',
-                  color: playbackSpeed === spd ? '#FFFFFF' : 'var(--text-muted)',
-                  border: 'none', borderRadius: '6px', padding: '3px 7px',
-                  fontSize: '11px', fontWeight: 700, cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                {spd}x
-              </button>
-            ))}
-          </div>
-
-          {aiStatus === 'speaking' && (
-            <button
-              onClick={forceStartListening}
-              className="btn-secondary-spec"
-              style={{
-                padding: '5px 12px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer',
-                borderRadius: '8px', backgroundColor: '#F5EBE6', border: '1.5px solid #9A6854', color: '#9A6854'
-              }}
-              title="Press Space or click to interrupt interviewer immediately"
-            >
-              Speak
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* ── CANDIDATE TRANSCRIPT & ANSWER INPUT (LEFT PANEL) ── */}
-      <div style={{
-        background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)',
-        border: `1px solid ${BORDER}`,
-        borderRadius: '16px',
-        padding: '18px 20px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '12px',
-        boxShadow: 'var(--shadow-3d-card)',
-        flex: 1,
-        minHeight: '240px'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-          <span style={{ fontSize: '12.5px', fontWeight: 800, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-            Your Answer Transcript
-          </span>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => setIsCalmModalActive(true)}
-              className="btn-secondary-spec"
-              style={{
-                padding: '5px 12px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer',
-                borderRadius: '8px'
-              }}
-              title="Take a calm breathing reset"
-            >
-              Reset
-            </button>
-
-            {userAnswerText && (
-              <button
-                onClick={() => {
-                  setUserAnswerText('');
-                  setInterimText('');
-                  voiceRef.current?.resetTranscript?.();
-                }}
-                className="btn-secondary-spec"
-                style={{
-                  padding: '5px 10px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer',
-                  borderRadius: '6px',
-                }}
-              >
-                Clear
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Editable Live Speech Transcript Box */}
-        <textarea
-          value={userAnswerText ? (interimText && !userAnswerText.endsWith(interimText) ? `${userAnswerText} ${interimText}` : userAnswerText) : (interimText || '')}
-          onChange={(e) => {
-            setUserAnswerText(e.target.value);
-            setInterimText('');
-          }}
-          placeholder={aiStatus === 'listening' ? "Speak into your microphone... your words will appear here in real time. You can also edit or type directly." : "Waiting for next question..."}
-          rows={6}
-          style={{
-            width: '100%', flex: 1, minHeight: '130px', boxSizing: 'border-box', padding: '12px 14px', borderRadius: '10px',
-            border: `1px solid ${submitWarning ? '#34343A' : BORDER}`, fontSize: '13.5px', lineHeight: 1.55,
-            color: 'var(--main-heading)', backgroundColor: '#FCF9F6', fontFamily: 'var(--font-body)',
-            resize: 'vertical', outline: 'none',
-          }}
-        />
-        {submitWarning && (
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-terracotta)', fontFamily: 'var(--font-body)' }}>
-            {submitWarning}
-          </div>
-        )}
-
-        {/* Action Row */}
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-          {aiStatus === 'speaking' ? (
-            <button
-              onClick={forceStartListening}
-              className="btn-secondary-spec"
-              style={{
-                padding: '8px 16px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer',
-                borderRadius: '8px', border: '1px solid var(--btn-sage)', color: 'var(--btn-sage)', backgroundColor: '#EAECE8'
-              }}
-            >
-              Answer
-            </button>
-          ) : (
-            <button
-              onClick={() => {
-                try { audioRef.current?.resume(); } catch (_) {}
-                try { voiceRef.current?.startListening(); } catch (_) {}
-              }}
-              className="btn-secondary-spec"
-              style={{
-                padding: '8px 16px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer',
-                borderRadius: '8px'
-              }}
-              title="Restart speech recognition"
-            >
-              Listen
-            </button>
-          )}
-
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <button
-              onClick={handleSkipQuestion}
-              disabled={aiStatus === 'thinking'}
-              className="btn-secondary-spec"
-              style={{
-                padding: '8px 16px', fontSize: '12.5px', fontWeight: 700, cursor: aiStatus === 'thinking' ? 'not-allowed' : 'pointer',
-                borderRadius: '8px'
-              }}
-            >
-              Next
-            </button>
-            <button
-              onClick={() => handleUserAnswer()}
-              disabled={aiStatus === 'thinking'}
-              className="btn-primary-spec"
-              style={{
-                padding: '8px 20px', fontSize: '13px', fontWeight: 700, cursor: aiStatus === 'thinking' ? 'not-allowed' : 'pointer',
-                borderRadius: '8px', opacity: aiStatus === 'thinking' ? 0.6 : 1
-              }}
-            >
-              {aiStatus === 'thinking' ? 'Saving' : 'Submit'}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Optional Monaco Code Editor if coding track ever lands here */}
-      {isCoding && (
-        <div style={{ border: `1px solid ${BORDER}`, borderRadius: '12px', overflow: 'hidden', minHeight: '260px', background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)' }}>
-          <MonacoEditorPanel
-            language={config?.codingLang || 'javascript'}
-            onCodeChange={(code) => setCurrentCode(code)}
-          />
-        </div>
-      )}
-    </div>
-
-    {/* ── RIGHT PANEL: ZOOM-STYLE VIDEO MEETING STAGE (Website Theme) ── */}
+    {/* ── LEFT PANEL (LARGER): FULL-VIEW INTERVIEWER VIDEO + SMALL INTERVIEWEE CORNER ── */}
     <div style={{
-      margin: '18px 22px 18px 6px',
+      margin: '18px 8px 18px 22px',
       borderRadius: '18px',
       background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.98) 0%, rgba(246, 240, 234, 0.94) 100%)',
       border: `1.5px solid ${BORDER}`,
@@ -1588,7 +1284,7 @@ return (
 
       {/* Main Zoom Speaker Stage */}
       <div style={{ flex: 1, position: 'relative', padding: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0, backgroundColor: '#F5F0EB' }}>
-        {/* Primary Speaker Tile: Realistic Human Interviewer (Hugging Face EchoMimic) */}
+        {/* Primary Speaker Tile: Realistic Human Interviewer */}
         <div style={{
           width: '100%',
           height: '100%',
@@ -1609,7 +1305,7 @@ return (
             height="100%"
           />
 
-          {/* Zoom Speaker Name Tag (Bottom-Left) */}
+          {/* Interviewer Name Tag (Bottom-Left) */}
           <div style={{
             position: 'absolute',
             bottom: '12px',
@@ -1629,13 +1325,13 @@ return (
           </div>
         </div>
 
-        {/* Zoom Picture-in-Picture Self-View Tile (Candidate Camera) */}
+        {/* Small Interviewee Self-View Tile (Bottom-Right Corner) */}
         <div style={{
           position: 'absolute',
           bottom: '24px',
           right: '24px',
-          width: '210px',
-          height: '142px',
+          width: '185px',
+          height: '126px',
           borderRadius: '12px',
           overflow: 'hidden',
           backgroundColor: '#EAECE8',
@@ -1677,7 +1373,7 @@ return (
         </div>
       </div>
 
-      {/* Zoom Meeting Bottom Control Bar */}
+      {/* Bottom Meeting Control Bar */}
       <div style={{
         padding: '12px 18px',
         backgroundColor: '#FCF9F6',
@@ -1739,6 +1435,281 @@ return (
           End
         </button>
       </div>
+    </div>
+
+    {/* ── RIGHT PANEL (SMALLER): QUESTION ASKED + CANDIDATE TRANSCRIPT ── */}
+    <div style={{ overflowY: 'auto', padding: '18px 22px 18px 10px', display: 'flex', flexDirection: 'column', gap: '14px', backgroundColor: BG }}>
+
+      {/* ── QUESTION CARD ── */}
+      <div style={{
+        background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.98) 0%, rgba(246, 240, 234, 0.94) 100%)',
+        border: `1.5px solid ${BORDER}`,
+        borderRadius: '16px',
+        padding: '18px 20px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '12px',
+        boxShadow: 'var(--shadow-3d-card)',
+        position: 'relative',
+        overflow: 'visible',
+        flexShrink: 0,
+        width: '100%',
+        boxSizing: 'border-box'
+      }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{
+              fontSize: '11.5px', fontWeight: 800, color: '#374151',
+              textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'var(--font-body)',
+              backgroundColor: '#F3F4F6', padding: '4px 9px', borderRadius: '7px',
+              border: '1px solid #E5E7EB'
+            }}>
+              QUESTION {String(questionNum || 1).padStart(2, '0')}
+            </span>
+            <span style={{
+              fontSize: '11px', fontWeight: 700,
+              backgroundColor: '#EFF6FF', color: '#1D4ED8', padding: '4px 9px', borderRadius: '7px',
+              border: '1px solid #DBEAFE', textTransform: 'uppercase'
+            }}>
+              {trackId || 'INTERVIEW'}
+            </span>
+            {aiStatus === 'speaking' ? (
+              <span style={{ fontSize: '11px', color: 'var(--btn-sage)', fontWeight: 700 }}>
+                Speaking
+              </span>
+            ) : aiStatus === 'listening' ? (
+              <span style={{ fontSize: '11px', color: '#166534', fontWeight: 700 }}>
+                Listening
+              </span>
+            ) : null}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={replayQuestion}
+              className="btn-secondary-spec"
+              style={{
+                padding: '5px 12px', fontSize: '11.5px', fontWeight: 700,
+                borderRadius: '8px', cursor: 'pointer'
+              }}
+              title="Hear the AI interviewer speak this question aloud"
+            >
+              Replay
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSkipQuestion}
+              className="btn-secondary-spec"
+              style={{
+                padding: '5px 12px', fontSize: '11.5px', fontWeight: 700,
+                borderRadius: '8px', cursor: 'pointer'
+              }}
+              title="Skip or proceed to the next interview question"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+
+        {/* Full Question Text (No yellow highlight) */}
+        <div style={{
+          fontSize: '1.08rem',
+          fontWeight: 700,
+          color: '#111827',
+          margin: '2px 0 0 0',
+          lineHeight: 1.55,
+          fontFamily: 'var(--font-heading)',
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'break-word',
+          overflowWrap: 'break-word',
+          minHeight: '40px'
+        }}>
+          {renderTeleprompterQuestion(currentQ || 'Please introduce yourself and explain your academic background and key technical strengths.')}
+        </div>
+
+        {/* Speed Selector */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', paddingTop: '2px' }}>
+          <div style={{
+            display: 'inline-flex', alignItems: 'center',
+            backgroundColor: '#FCF9F6', borderRadius: '8px',
+            border: `1px solid ${BORDER}`, padding: '2px 4px', gap: '2px'
+          }}>
+            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', paddingLeft: '4px', paddingRight: '2px' }}>
+              Speed:
+            </span>
+            {[0.85, 1.0, 1.15].map((spd) => (
+              <button
+                key={spd}
+                type="button"
+                onClick={() => setPlaybackSpeed(spd)}
+                style={{
+                  background: playbackSpeed === spd ? 'var(--btn-sage)' : 'none',
+                  color: playbackSpeed === spd ? '#FFFFFF' : 'var(--text-muted)',
+                  border: 'none', borderRadius: '6px', padding: '3px 7px',
+                  fontSize: '11px', fontWeight: 700, cursor: 'pointer',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                {spd}x
+              </button>
+            ))}
+          </div>
+
+          {aiStatus === 'speaking' && (
+            <button
+              onClick={forceStartListening}
+              className="btn-secondary-spec"
+              style={{
+                padding: '5px 12px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer',
+                borderRadius: '8px', backgroundColor: '#F5EBE6', border: '1.5px solid #9A6854', color: '#9A6854'
+              }}
+              title="Press Space or click to interrupt interviewer immediately"
+            >
+              Speak
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ── CANDIDATE TRANSCRIPT & ANSWER INPUT (RIGHT PANEL) ── */}
+      <div style={{
+        background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)',
+        border: `1px solid ${BORDER}`,
+        borderRadius: '16px',
+        padding: '16px 18px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '12px',
+        boxShadow: 'var(--shadow-3d-card)',
+        flex: 1,
+        minHeight: '220px'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+          <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+            Your Answer Transcript
+          </span>
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              onClick={() => setIsCalmModalActive(true)}
+              className="btn-secondary-spec"
+              style={{
+                padding: '5px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer',
+                borderRadius: '8px'
+              }}
+              title="Take a calm breathing reset"
+            >
+              Reset
+            </button>
+
+            {userAnswerText && (
+              <button
+                onClick={() => {
+                  setUserAnswerText('');
+                  setInterimText('');
+                  voiceRef.current?.resetTranscript?.();
+                }}
+                className="btn-secondary-spec"
+                style={{
+                  padding: '5px 10px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer',
+                  borderRadius: '6px',
+                }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Editable Live Speech Transcript Box */}
+        <textarea
+          value={userAnswerText ? (interimText && !userAnswerText.endsWith(interimText) ? `${userAnswerText} ${interimText}` : userAnswerText) : (interimText || '')}
+          onChange={(e) => {
+            setUserAnswerText(e.target.value);
+            setInterimText('');
+          }}
+          placeholder={aiStatus === 'listening' ? "Speak into your microphone... your words will appear here in real time. You can also edit or type directly." : "Waiting for next question..."}
+          rows={6}
+          style={{
+            width: '100%', flex: 1, minHeight: '130px', boxSizing: 'border-box', padding: '12px 14px', borderRadius: '10px',
+            border: `1px solid ${submitWarning ? '#34343A' : BORDER}`, fontSize: '13.5px', lineHeight: 1.55,
+            color: 'var(--main-heading)', backgroundColor: '#FCF9F6', fontFamily: 'var(--font-body)',
+            resize: 'vertical', outline: 'none',
+          }}
+        />
+        {submitWarning && (
+          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-terracotta)', fontFamily: 'var(--font-body)' }}>
+            {submitWarning}
+          </div>
+        )}
+
+        {/* Action Row */}
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+          {aiStatus === 'speaking' ? (
+            <button
+              onClick={forceStartListening}
+              className="btn-secondary-spec"
+              style={{
+                padding: '7px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer',
+                borderRadius: '8px', border: '1px solid var(--btn-sage)', color: 'var(--btn-sage)', backgroundColor: '#EAECE8'
+              }}
+            >
+              Answer
+            </button>
+          ) : (
+            <button
+              onClick={() => {
+                try { audioRef.current?.resume(); } catch (_) {}
+                try { voiceRef.current?.startListening(); } catch (_) {}
+              }}
+              className="btn-secondary-spec"
+              style={{
+                padding: '7px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer',
+                borderRadius: '8px'
+              }}
+              title="Restart speech recognition"
+            >
+              Listen
+            </button>
+          )}
+
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <button
+              onClick={handleSkipQuestion}
+              disabled={aiStatus === 'thinking'}
+              className="btn-secondary-spec"
+              style={{
+                padding: '7px 14px', fontSize: '12px', fontWeight: 700, cursor: aiStatus === 'thinking' ? 'not-allowed' : 'pointer',
+                borderRadius: '8px'
+              }}
+            >
+              Next
+            </button>
+            <button
+              onClick={() => handleUserAnswer()}
+              disabled={aiStatus === 'thinking'}
+              className="btn-primary-spec"
+              style={{
+                padding: '7px 18px', fontSize: '12.5px', fontWeight: 700, cursor: aiStatus === 'thinking' ? 'not-allowed' : 'pointer',
+                borderRadius: '8px', opacity: aiStatus === 'thinking' ? 0.6 : 1
+              }}
+            >
+              {aiStatus === 'thinking' ? 'Saving' : 'Submit'}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Optional Monaco Code Editor if coding track ever lands here */}
+      {isCoding && (
+        <div style={{ border: `1px solid ${BORDER}`, borderRadius: '12px', overflow: 'hidden', minHeight: '260px', background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)' }}>
+          <MonacoEditorPanel
+            language={config?.codingLang || 'javascript'}
+            onCodeChange={(code) => setCurrentCode(code)}
+          />
+        </div>
+      )}
     </div>
 
     </div>

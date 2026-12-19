@@ -11,6 +11,7 @@ fallback to the browser 3D TalkingHead avatar.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import os
 import tempfile
@@ -27,6 +28,7 @@ _CACHE_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "../../.avatar_cache")
 )
 os.makedirs(_CACHE_DIR, exist_ok=True)
+_INFLIGHT_TASKS: dict[str, asyncio.Task] = {}
 
 
 class AvatarSpeakRequest(BaseModel):
@@ -182,7 +184,16 @@ async def generate_avatar_video(req: AvatarSpeakRequest):
 
     higgsfield_key = (os.getenv("HIGGSFIELD_API_KEY") or os.getenv("HF_KEY") or "").strip()
     higgsfield_model = os.getenv("HIGGSFIELD_MODEL", "higgsfield-ai/speak/v2").strip()
-    provider_tag = f"higgsfield:{higgsfield_model}" if higgsfield_key else "hf"
+    hf_space = os.getenv("HF_AVATAR_SPACE", "").strip()
+    hf_width = int(os.getenv("HF_AVATAR_WIDTH", "512"))
+    hf_height = int(os.getenv("HF_AVATAR_HEIGHT", "512"))
+    hf_steps = int(os.getenv("HF_AVATAR_STEPS", "20"))
+    hf_fps = int(os.getenv("HF_AVATAR_FPS", "24"))
+    provider_tag = (
+        f"higgsfield:{higgsfield_model}"
+        if higgsfield_key
+        else f"hf:{hf_space}:{hf_width}x{hf_height}:s{hf_steps}:f{hf_fps}"
+    )
 
     cache_key = hashlib.sha1(
         f"{provider_tag}|{req.persona_image_url}|{req.voice_gender}|{clean_text[:300]}".encode("utf-8")
@@ -245,67 +256,83 @@ async def generate_avatar_video(req: AvatarSpeakRequest):
         except Exception as e:
             return {"success": False, "fallback": "talkinghead", "reason": str(e)}
 
-    # 2. Hugging Face Space via gradio_client (MuseTalk / SadTalker / LivePortrait)
+    # 2. Hugging Face Space via gradio_client (EchoMimic / MuseTalk / SadTalker / LivePortrait)
     if hf_space:
-        tmp_audio = await _synthesize_tts_audio(clean_text, req.voice_gender)
-        tmp_img = None
+        async def _run_hf_space() -> dict:
+            tmp_audio = await _synthesize_tts_audio(clean_text, req.voice_gender)
+            tmp_img = None
+            try:
+                from gradio_client import Client, handle_file
+
+                # Download high-res portrait image to temp file
+                async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+                    img_resp = await client.get(req.persona_image_url)
+                    if img_resp.status_code == 200:
+                        fd, tmp_img = tempfile.mkstemp(suffix=".jpg")
+                        os.close(fd)
+                        with open(tmp_img, "wb") as f:
+                            f.write(img_resp.content)
+
+                if not tmp_img or not tmp_audio:
+                    return {
+                        "success": False,
+                        "fallback": "facemesh_lipsync",
+                        "reason": "Portrait download or TTS audio failed.",
+                    }
+
+                def _predict_sync():
+                    g_client = Client(hf_space, token=hf_token)
+                    if "echomimic" in hf_space.lower():
+                        return g_client.predict(
+                            uploaded_img=handle_file(tmp_img),
+                            uploaded_audio=handle_file(tmp_audio),
+                            width=hf_width,
+                            height=hf_height,
+                            steps=hf_steps,
+                            fps=hf_fps,
+                            cfg=2.5,
+                            device="cuda",
+                            api_name="/generate_video",
+                        )
+                    return g_client.predict(
+                        handle_file(tmp_img),
+                        handle_file(tmp_audio),
+                        api_name="/predict",
+                    )
+
+                result = await asyncio.to_thread(_predict_sync)
+                video_path = result[0] if isinstance(result, (list, tuple)) else result
+                if isinstance(video_path, dict):
+                    video_path = video_path.get("video") or video_path.get("path")
+                if video_path and os.path.exists(str(video_path)):
+                    with open(str(video_path), "rb") as src, open(cached_mp4, "wb") as dst:
+                        dst.write(src.read())
+                    return {
+                        "success": True,
+                        "cached": False,
+                        "video_url": f"/api/avatar/media/{cache_key}.mp4",
+                        "provider": hf_space,
+                        "resolution": f"{hf_width}x{hf_height}@{hf_fps}fps",
+                    }
+            except Exception as e:
+                return {"success": False, "fallback": "facemesh_lipsync", "reason": str(e)}
+            finally:
+                for p in (tmp_audio, tmp_img):
+                    if p and os.path.exists(p):
+                        try:
+                            os.remove(p)
+                        except Exception:
+                            pass
+            return {"success": False, "fallback": "facemesh_lipsync", "reason": "Avatar generation skipped"}
+
+        task = _INFLIGHT_TASKS.get(cache_key)
+        if task is None or task.done():
+            task = asyncio.create_task(_run_hf_space())
+            _INFLIGHT_TASKS[cache_key] = task
         try:
-            from gradio_client import Client, handle_file
-
-            # Download portrait image to temp file
-            async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
-                img_resp = await client.get(req.persona_image_url)
-                if img_resp.status_code == 200:
-                    fd, tmp_img = tempfile.mkstemp(suffix=".jpg")
-                    os.close(fd)
-                    with open(tmp_img, "wb") as f:
-                        f.write(img_resp.content)
-
-            if not tmp_img or not tmp_audio:
-                return {
-                    "success": False,
-                    "fallback": "talkinghead",
-                    "reason": "Portrait download or HF TTS audio failed (ensure HF_TOKEN is set).",
-                }
-
-            g_client = Client(hf_space, token=hf_token)
-            if "echomimic" in hf_space.lower():
-                result = g_client.predict(
-                    uploaded_img=handle_file(tmp_img),
-                    uploaded_audio=handle_file(tmp_audio),
-                    width=384,
-                    height=384,
-                    steps=10,
-                    fps=20,
-                    device="cuda",
-                    api_name="/generate_video",
-                )
-            else:
-                result = g_client.predict(
-                    handle_file(tmp_img),
-                    handle_file(tmp_audio),
-                    api_name="/predict",
-                )
-            video_path = result[0] if isinstance(result, (list, tuple)) else result
-            if isinstance(video_path, dict):
-                video_path = video_path.get("video") or video_path.get("path")
-            if video_path and os.path.exists(str(video_path)):
-                with open(str(video_path), "rb") as src, open(cached_mp4, "wb") as dst:
-                    dst.write(src.read())
-                return {
-                    "success": True,
-                    "cached": False,
-                    "video_url": f"/api/avatar/media/{cache_key}.mp4",
-                    "provider": hf_space,
-                }
-        except Exception as e:
-            return {"success": False, "fallback": "talkinghead", "reason": str(e)}
+            return await task
         finally:
-            for p in (tmp_audio, tmp_img):
-                if p and os.path.exists(p):
-                    try:
-                        os.remove(p)
-                    except Exception:
-                        pass
+            if _INFLIGHT_TASKS.get(cache_key) is task and task.done():
+                _INFLIGHT_TASKS.pop(cache_key, None)
 
-    return {"success": False, "fallback": "talkinghead", "reason": "Avatar generation skipped"}
+    return {"success": False, "fallback": "facemesh_lipsync", "reason": "Avatar generation skipped"}

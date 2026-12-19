@@ -942,6 +942,9 @@ export default function InterviewRoom() {
 
  for (const entry of stateTranscript) {
  if (entry.role === 'ai') {
+ if (curQ) {
+ pairs.push({ q: curQ, a: '(Skipped / No answer provided)' });
+ }
  curQ = entry.text;
  } else if (entry.role === 'user' && curQ) {
  pairs.push({ q: curQ, a: entry.text });
@@ -966,7 +969,13 @@ export default function InterviewRoom() {
  }
 
  const questionReviews = pairs.map((pair, idx) => {
- const isUnanswered = !pair.a || pair.a.startsWith('(Session ended') || pair.a.startsWith('(Candidate ended') || pair.a.startsWith('(Interview completed');
+ const isUnanswered =
+ !pair.a ||
+ !pair.a.trim() ||
+ pair.a.startsWith('(Session ended') ||
+ pair.a.startsWith('(Candidate ended') ||
+ pair.a.startsWith('(Interview completed') ||
+ pair.a.startsWith('(Skipped');
  let evalRes;
  try {
  evalRes = isUnanswered
@@ -1031,14 +1040,12 @@ export default function InterviewRoom() {
  }
 
  const answeredReviews = questionReviews.filter((q) => q.score > 0);
- const rawScore = answeredReviews.length > 0
- ? Math.round(answeredReviews.reduce((sum, item) => sum + item.score, 0) / answeredReviews.length)
- : (questionReviews.length > 0 && questionReviews[0].score > 0 ? questionReviews[0].score : 0);
+ const rawScore = questionReviews.length > 0
+ ? Math.round(questionReviews.reduce((sum, item) => sum + (item.score || 0), 0) / questionReviews.length)
+ : 0;
 
- // Separate Technical Content (70%) and Cognitive & Composure (30%) scoring
- const techContentScore = Math.max(0, Math.min(100, Math.round(
-   engineReport.question_audit_score != null ? engineReport.question_audit_score : rawScore
- )));
+ // Technical Content (70%) comes strictly from evaluated question scores (0 for unanswered/skipped)
+ const techContentScore = Math.max(0, Math.min(100, Math.round(rawScore)));
  const eyeScore = faceTelemetry.eyeContact != null ? faceTelemetry.eyeContact : 90;
  const calmScore = Math.max(0, Math.min(100, 100 - (stressIndex || 25)));
  const cognitiveScore = Math.max(0, Math.min(100, Math.round(eyeScore * 0.5 + calmScore * 0.5)));
@@ -1130,12 +1137,13 @@ export default function InterviewRoom() {
 } catch (criticalErr) {
   console.error('Error during _buildLocalReportAndFinish:', criticalErr);
   useInterviewStore.getState().endInterview({
-    overall_score: 75,
-    grade: 'B+',
-    hire_recommendation: 'Yes — Ready for Next Round',
-    technical_score: 75,
-    communication_score: 78,
-    question_reviews: [{ question: currentQ || 'General Evaluation', score: 75, verdict: 'Evaluated' }],
+    overall_score: 0,
+    grade: 'D',
+    hire_recommendation: 'No — Needs Preparation',
+    technical_score: 0,
+    technical_content_score: 0,
+    communication_score: 0,
+    question_reviews: [{ question: currentQ || 'General Evaluation', score: 0, verdict: 'Unanswered / Not Evaluated' }],
   });
 }
 }, [trackId, currentQ, userAnswerText, stressIndex, faceTelemetry, audioMetrics, vocalAnalysis, config, stream]);

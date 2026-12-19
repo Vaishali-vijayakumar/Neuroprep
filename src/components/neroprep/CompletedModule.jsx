@@ -76,7 +76,7 @@ export default function CompletedModule({ userEmail = 'guest' }) {
 
   // Derive separate Technical (70%) and Cognitive (30%) scores + simple plain-English guidance
   const techScore = Math.round(
-    currentReport.technical_content_score ?? currentReport.technical_score ?? currentReport.question_audit_score ?? currentReport.overall_score ?? 75
+    currentReport.technical_content_score ?? currentReport.technical_score ?? currentReport.question_audit_score ?? currentReport.overall_score ?? 0
   );
   const cogScore = Math.round(
     currentReport.cognitive_composure_score ??

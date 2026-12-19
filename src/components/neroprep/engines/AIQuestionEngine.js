@@ -738,11 +738,11 @@ export class AIQuestionEngine {
     const trackDef = getTrackConfig(this.trackId);
     const matrix = trackDef.evaluationMatrix;
 
-    // Calculate baseline average from question reviews
+    // Calculate baseline average across ALL questions (0 for unanswered/skipped)
     const answeredReviews = questionReviews.filter(q => q.score > 0);
-    const avgScore = answeredReviews.length > 0
-      ? Math.round(answeredReviews.reduce((sum, item) => sum + (item.score || 0), 0) / answeredReviews.length)
-      : (questionReviews.length > 0 && questionReviews[0].score > 0 ? questionReviews[0].score : 0);
+    const avgScore = questionReviews.length > 0
+      ? Math.round(questionReviews.reduce((sum, item) => sum + (item.score || 0), 0) / questionReviews.length)
+      : 0;
 
     // Speech & Fluency Telemetry Modifiers
     const wpm = audioMetrics.wpm || 142;

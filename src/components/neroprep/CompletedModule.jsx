@@ -246,65 +246,84 @@ export default function CompletedModule({ userEmail = 'guest' }) {
           </div>
         </div>
 
-        {/* ── Cognitive & Behavioral Ways to Improve (Based on Live Interview Behavior, No Scores) ── */}
+        {/* ── Personalized Interview Summary & Cognitive/Behavioral Coaching (No Scores) ── */}
         {(() => {
+          const allReviews = currentReport.question_reviews || [];
+          const answeredCount = allReviews.filter(
+            (r) => r.user_answer && !r.user_answer.startsWith('(Session ended') && !r.user_answer.startsWith('(Skipped') && !r.user_answer.startsWith('No submission')
+          ).length;
+          const wrongReviews = allReviews.filter(
+            (rev) => rev.is_correct === false || (rev.score != null && rev.score < 70)
+          );
+
           const eyeScore = currentReport.eye_contact_score ?? 88;
           const stressVal = currentReport.stress_score ?? 25;
           const fearVal = currentReport.fear_score ?? 15;
           const fillerCount = currentReport.filler_word_count ?? 0;
           const commScore = currentReport.communication_score ?? 80;
-          const tabSwitches = currentReport.tab_switches ?? 0;
-          const phoneAlerts = currentReport.phone_alerts ?? 0;
+          const tabSwitches = currentReport.tab_switches ?? currentReport.tabSwitchViolations ?? 0;
+          const phoneAlerts = currentReport.phone_alerts ?? currentReport.phoneUseCount ?? 0;
+          const roleLabel = currentConfig.role || 'this role';
 
           const behaviorTips = [];
           if (eyeScore < 75) {
             behaviorTips.push({
               area: 'Eye Contact & Screen Focus',
-              advice: 'You looked away from the screen several times during the session. Keep your gaze centered near the camera lens while speaking and thinking.',
+              advice: `Your eye contact dipped during parts of the ${trackName} session. Practice looking directly at the camera lens when starting each answer for ${roleLabel}.`,
             });
           } else {
             behaviorTips.push({
               area: 'Eye Contact & Screen Focus',
-              advice: 'You maintained steady eye contact on screen. Keep anchoring your gaze on the camera when emphasizing key points.',
+              advice: `You maintained steady screen focus throughout the ${trackName} session. Keep anchoring your gaze on the camera when summarizing key points.`,
             });
           }
 
           if (stressVal >= 55 || fearVal >= 50) {
             behaviorTips.push({
-              area: 'Composure & Stress Control',
-              advice: 'Signs of tension or nervousness appeared during harder questions. Take a 2-second slow breath before answering and structure your first sentence calmly.',
+              area: 'Composure Under Pressure',
+              advice: `Noticeable tension appeared during tougher ${roleLabel} questions. Take a 2-second breath before speaking and open with a clear 1-sentence summary.`,
             });
           } else {
             behaviorTips.push({
-              area: 'Composure & Stress Control',
-              advice: 'Your facial composure stayed calm and steady. Continue pacing your breathing before complex follow-up questions.',
+              area: 'Composure Under Pressure',
+              advice: `You stayed composed on camera while handling ${roleLabel} questions. Keep using that calm, measured delivery in real interviews.`,
             });
           }
 
           if (fillerCount >= 4 || commScore < 70) {
             behaviorTips.push({
-              area: 'Speech Pace & Fluency',
-              advice: 'Frequent pauses or filler words were noticed. Slow down slightly and use short, structured sentences (Point → Example → Result).',
+              area: 'Speech Clarity & Fluency',
+              advice: `You used frequent pauses or filler words (${fillerCount} detected). Slow down slightly and structure each reply as: Point -> Example -> Outcome.`,
             });
           } else {
             behaviorTips.push({
-              area: 'Speech Pace & Fluency',
-              advice: 'Your delivery was clear and well-paced. Keep pausing briefly between ideas instead of rushing.',
+              area: 'Speech Clarity & Fluency',
+              advice: 'Your speech flowed clearly without heavy hesitation. Continue pausing briefly between ideas instead of rushing.',
             });
           }
 
           if (tabSwitches > 0 || phoneAlerts > 0) {
             behaviorTips.push({
-              area: 'Attention & Environment',
-              advice: 'Window switches or external distractions were detected. Close other tabs and silence devices before starting real interviews.',
+              area: 'Session Focus & Environment',
+              advice: `${tabSwitches > 0 ? `${tabSwitches} tab switch(es)` : 'External distractions'} occurred during the interview. Keep a single window open and silence notifications beforehand.`,
+            });
+          } else {
+            behaviorTips.push({
+              area: 'Interview Readiness',
+              advice: wrongReviews.length > 0
+                ? `You answered ${answeredCount} of ${allReviews.length} question(s); review the ${wrongReviews.length} solution(s) below and retry this ${trackName} track once more.`
+                : `You completed ${answeredCount} of ${allReviews.length} question(s) with strong technical depth—try a harder difficulty next.`,
             });
           }
 
           return (
             <div className="saas-card-spec" style={{ padding: '22px 24px' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 14px 0' }}>
-                Cognitive &amp; Behavioral Ways to Improve
+              <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 6px 0' }}>
+                Personalized Behavioral &amp; Cognitive Feedback
               </h3>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '0 0 14px 0' }}>
+                Tailored to your {trackName} session for {roleLabel} ({answeredCount} of {allReviews.length} question{allReviews.length === 1 ? '' : 's'} answered).
+              </p>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 {behaviorTips.map((tip, i) => (
                   <div key={i} style={{ padding: '14px 16px', backgroundColor: '#FCF9F6', borderRadius: '10px', border: '1px solid #D8D2CE' }}>

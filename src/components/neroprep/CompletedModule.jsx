@@ -36,7 +36,7 @@ const Tag = ({ text, type = 'strength' }) => (
   }}>{text}</span>
 );
 
-export default function CompletedModule({ userEmail = 'guest' }) {
+export default function CompletedModule({ userEmail = 'guest', setActiveTab }) {
   const exitInterview  = useInterviewStore((s) => s.exitInterview);
   const config         = useInterviewStore((s) => s.config);
   const elapsedSeconds = useInterviewStore((s) => s.elapsedSeconds);
@@ -212,9 +212,23 @@ export default function CompletedModule({ userEmail = 'guest' }) {
           <span style={{ width: '1px', height: '18px', backgroundColor: 'var(--border-color)' }}></span>
           <span className="pill-tag" style={{ fontSize: '12px' }}>{trackName} Post-Interview Summary</span>
         </div>
-        <button onClick={exitInterview} className="btn-primary-spec" style={{ padding: '8px 18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', borderRadius: '8px' }}>
-          Start New Interview
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {setActiveTab && (
+            <button
+              onClick={() => {
+                exitInterview();
+                setActiveTab('reports');
+              }}
+              className="btn-secondary-spec"
+              style={{ padding: '8px 16px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', borderRadius: '8px' }}
+            >
+              View All Reports
+            </button>
+          )}
+          <button onClick={exitInterview} className="btn-primary-spec" style={{ padding: '8px 18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', borderRadius: '8px' }}>
+            Start New Interview
+          </button>
+        </div>
       </div>
 
       <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>

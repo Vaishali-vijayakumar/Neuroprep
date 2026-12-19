@@ -241,7 +241,7 @@ function TrackFields({ trackId, config, set }) {
 
   const RENDERERS = {
     role: (
-      <Field label="Job Role You Are Applying For" helper="Enter the job position you are interviewing for.">
+      <Field label="Job Role You Are Applying For *" helper="Required — tailors the interviewer's questions to this role.">
         <input type="text" style={inputStyle} placeholder="e.g. Software Engineer, Graduate Trainee, Business Analyst"
           value={config.role || ''} onChange={e => set('role', e.target.value)} />
       </Field>
@@ -449,7 +449,7 @@ function TrackFields({ trackId, config, set }) {
       </Field>
     ),
     gdTopic: (
-      <Field label="Topic">
+      <Field label="Topic *" helper="Required — main topic for the group discussion.">
         <input type="text" style={inputStyle} placeholder="e.g. AI is replacing jobs"
           value={config.gdTopic || ''} onChange={e => set('gdTopic', e.target.value)} />
       </Field>
@@ -708,12 +708,28 @@ export default function ConfigurationModule() {
   const startDeviceCheck = useInterviewStore((s) => s.startDeviceCheck);
   const setPipelineState = useInterviewStore((s) => s.setPipelineState);
   const [activeTab, setActiveTab] = useState('track');
+  const [validationError, setValidationError] = useState('');
 
-  const set     = (key, val) => setConfig({ [key]: val });
+  const set     = (key, val) => {
+    setValidationError('');
+    setConfig({ [key]: val });
+  };
   const trackId = config.trackId || 'custom';
   const trackMeta = TRACK_FIELDS[trackId] || TRACK_FIELDS['custom'];
 
   const handleContinueToDeviceCheck = () => {
+    const fields = trackMeta.fields || [];
+    if (fields.includes('role') && !String(config.role || '').trim()) {
+      setValidationError('Please enter the Job Role you are applying for.');
+      setActiveTab('track');
+      return;
+    }
+    if (fields.includes('gdTopic') && !String(config.gdTopic || '').trim()) {
+      setValidationError('Please enter a Group Discussion Topic.');
+      setActiveTab('track');
+      return;
+    }
+    setValidationError('');
     setConfig({
       ...config,
       trackId: config.trackId || 'hr',
@@ -916,6 +932,11 @@ export default function ConfigurationModule() {
 
           {/* Actions */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: 'auto' }}>
+            {validationError && (
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#B91C1C', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '8px', padding: '8px 10px' }}>
+                {validationError}
+              </div>
+            )}
             <button
               onClick={handleContinueToDeviceCheck}
               className="btn-primary-spec"

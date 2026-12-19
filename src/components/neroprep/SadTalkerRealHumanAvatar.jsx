@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 /**
  * 100% Photorealistic Human AI Interviewer Avatar.
@@ -114,10 +114,153 @@ export default function SadTalkerRealHumanAvatar({
   height = '100%'
 }) {
   const [realVideoUrl, setRealVideoUrl] = useState(null);
+  const canvasRef = useRef(null);
+  const statusRef = useRef(aiStatus);
+  const empathyRef = useRef(isEmpathyActive);
+  statusRef.current = aiStatus;
+  empathyRef.current = isEmpathyActive;
 
   const cleanTrackId = String(trackId || 'hr').toLowerCase();
   const persona = SADTALKER_TRACK_PERSONAS[cleanTrackId] || SADTALKER_TRACK_PERSONAS.default;
   const isSpeaking = aiStatus === 'speaking';
+
+  // Real-time 60fps Reactive Human Canvas Animator (blinking, nodding, listening reactions, speech articulation)
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let rafId = null;
+    let disposed = false;
+    const img = new Image();
+    img.src = persona.posterUrl;
+
+    const render = (nowMs) => {
+      if (disposed) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = Math.max(64, Math.round(rect.width * dpr));
+      const ch = Math.max(64, Math.round(rect.height * dpr));
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
+
+      if (img.complete && img.naturalWidth > 0) {
+        const t = nowMs / 1000;
+        const mode = statusRef.current;
+        const empathy = empathyRef.current;
+        const speaking = mode === 'speaking';
+        const listening = mode === 'listening';
+        const thinking = mode === 'thinking';
+
+        // Compute cover-crop source rect centered at (50%, 35%)
+        const imgAspect = img.naturalWidth / img.naturalHeight;
+        const boxAspect = cw / ch;
+        let sw, sh, sx, sy;
+        if (boxAspect > imgAspect) {
+          sw = img.naturalWidth;
+          sh = sw / boxAspect;
+          sx = 0;
+          sy = Math.max(0, Math.min(img.naturalHeight - sh, (img.naturalHeight - sh) * 0.35));
+        } else {
+          sh = img.naturalHeight;
+          sw = sh * boxAspect;
+          sx = Math.max(0, (img.naturalWidth - sw) * 0.5);
+          sy = 0;
+        }
+
+        // Behavioral head motion reacting to the interviewee
+        let tx = 0;
+        let ty = 0;
+        let rot = 0;
+        let scale = 1.04;
+
+        if (speaking) {
+          // Expressive conversational head movement while asking question
+          tx = Math.sin(t * 1.4) * (cw * 0.004);
+          ty = Math.sin(t * 2.6) * (ch * 0.006);
+          rot = Math.sin(t * 1.1) * 0.012;
+          scale = 1.055 + Math.sin(t * 1.8) * 0.008;
+        } else if (listening) {
+          // Attentive head nods every ~3.2s reacting to interviewee speaking
+          const nodCycle = (t % 3.2) / 3.2;
+          const nodPulse = nodCycle < 0.28 ? Math.sin((nodCycle / 0.28) * Math.PI) : 0;
+          tx = Math.sin(t * 0.65) * (cw * 0.003);
+          ty = nodPulse * (ch * 0.016) + Math.sin(t * 1.1) * (ch * 0.003);
+          rot = Math.sin(t * 0.7) * 0.008 + (empathy ? 0.015 : 0);
+          scale = 1.045 + Math.sin(t * 1.1) * 0.005;
+        } else if (thinking) {
+          // Thoughtful slight head tilt while analyzing
+          tx = Math.sin(t * 0.5) * (cw * 0.003);
+          ty = Math.sin(t * 0.9) * (ch * 0.004);
+          rot = 0.018 + Math.sin(t * 0.6) * 0.005;
+          scale = 1.045;
+        } else {
+          // Gentle breathing
+          ty = Math.sin(t * 1.2) * (ch * 0.003);
+          scale = 1.04 + Math.sin(t * 1.2) * 0.004;
+        }
+
+        // Natural eye-blink cycle every ~3.8s (160ms blink)
+        const blinkPhase = t % 3.8;
+        const blink = blinkPhase < 0.16 ? Math.sin((blinkPhase / 0.16) * Math.PI) : 0;
+
+        // Speech jaw articulation (multi-harmonic syllable cadence)
+        const jawOpen = speaking
+          ? Math.max(0, Math.sin(t * 11.5) * 0.5 + Math.sin(t * 17.3) * 0.3 + 0.35)
+          : 0;
+
+        ctx.clearRect(0, 0, cw, ch);
+        ctx.save();
+        ctx.translate(cw / 2 + tx, ch / 2 + ty);
+        ctx.rotate(rot);
+        ctx.scale(scale, scale);
+        ctx.translate(-cw / 2, -ch / 2);
+
+        // Draw full base frame
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+
+        // Subtle jaw/chin drop when speaking so mouth visibly articulates
+        if (jawOpen > 0.05) {
+          const splitY = 0.56;
+          const dropPx = jawOpen * (ch * 0.011);
+          const sLowerY = sy + sh * splitY;
+          const sLowerH = sh * (1 - splitY);
+          const dLowerY = ch * splitY;
+          const dLowerH = ch * (1 - splitY);
+
+          // Soft lip-line shadow for natural mouth opening
+          const grad = ctx.createRadialGradient(cw * 0.5, dLowerY, 1, cw * 0.5, dLowerY, cw * 0.06);
+          grad.addColorStop(0, `rgba(45, 22, 20, ${0.32 * jawOpen})`);
+          grad.addColorStop(1, 'rgba(45, 22, 20, 0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(cw * 0.4, dLowerY - ch * 0.02, cw * 0.2, ch * 0.05);
+
+          ctx.drawImage(img, sx, sLowerY, sw, sLowerH, 0, dLowerY + dropPx, cw, dLowerH);
+        }
+
+        // Subtle eyelid blink compression across upper-eye band
+        if (blink > 0.08) {
+          const eyeY = ch * 0.41;
+          const eyeH = ch * 0.055;
+          ctx.fillStyle = `rgba(38, 28, 24, ${0.18 * blink})`;
+          ctx.fillRect(cw * 0.34, eyeY, cw * 0.32, eyeH * blink);
+        }
+
+        ctx.restore();
+      }
+
+      rafId = requestAnimationFrame(render);
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => {
+      disposed = true;
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [persona.posterUrl]);
 
   // Request photorealistic Hugging Face EchoMimic talking-head clip when speaking
   useEffect(() => {
@@ -204,7 +347,7 @@ export default function SadTalkerRealHumanAvatar({
         }
       `}</style>
 
-      {/* Realistic Human Portrait Base Layer with Lifelike Head Sway, Nod & Breathing */}
+      {/* Fallback High-Res Portrait Image */}
       <img
         src={persona.posterUrl}
         alt={persona.name}
@@ -215,41 +358,22 @@ export default function SadTalkerRealHumanAvatar({
           height: '100%',
           objectFit: 'cover',
           objectPosition: 'center 35%',
-          animation: isSpeaking ? 'humanSpeakMotion 2.6s ease-in-out infinite' : 'humanIdleMotion 5.5s ease-in-out infinite',
-          filter: isEmpathyActive ? 'contrast(1.06) saturate(1.08)' : 'contrast(1.03) saturate(1.02)',
-          willChange: 'transform',
           zIndex: 1,
         }}
       />
 
-      {/* Subtle Natural Eye-Blink & Speech-Cadence Micro-Shading Layer */}
-      <div
+      {/* Real-Time Reactive Human Canvas Layer (Blinking, Attentive Nodding, Speech Articulation) */}
+      <canvas
+        ref={canvasRef}
         style={{
           position: 'absolute',
           inset: 0,
-          background: 'radial-gradient(circle at 50% 44%, rgba(25, 22, 20, 0.25) 0%, transparent 28%)',
-          animation: 'humanBlinkOverlay 4.2s ease-in-out infinite',
+          width: '100%',
+          height: '100%',
           pointerEvents: 'none',
           zIndex: 2,
         }}
       />
-
-      {isSpeaking && (
-        <div
-          style={{
-            position: 'absolute',
-            left: '35%',
-            right: '35%',
-            top: '50%',
-            bottom: '22%',
-            borderRadius: '50%',
-            background: 'radial-gradient(ellipse at center, rgba(255,255,255,0.18) 0%, transparent 70%)',
-            animation: 'humanSpeakJawOverlay 0.42s ease-in-out infinite',
-            pointerEvents: 'none',
-            zIndex: 3,
-          }}
-        />
-      )}
 
       {/* Photorealistic Hugging Face EchoMimic Talking-Head Video Layer (when ZeroGPU quota allows) */}
       {realVideoUrl && isSpeaking && (

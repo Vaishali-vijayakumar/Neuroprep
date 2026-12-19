@@ -210,7 +210,7 @@ export default function CompletedModule({ userEmail = 'guest' }) {
           <span style={{ width: '1px', height: '18px', backgroundColor: 'var(--border-color)' }}></span>
           <span style={{ fontSize: '15px', fontWeight: 800, letterSpacing: '-0.3px', color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>NeuroPrep Adaptive Engine</span>
           <span style={{ width: '1px', height: '18px', backgroundColor: 'var(--border-color)' }}></span>
-          <span className="pill-tag" style={{ fontSize: '12px' }}>{trackName} Evaluation Scorecard</span>
+          <span className="pill-tag" style={{ fontSize: '12px' }}>{trackName} Post-Interview Summary</span>
         </div>
         <button onClick={exitInterview} className="btn-primary-spec" style={{ padding: '8px 18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', borderRadius: '8px' }}>
           Start New Interview
@@ -219,292 +219,220 @@ export default function CompletedModule({ userEmail = 'guest' }) {
 
       <div style={{ maxWidth: '1000px', margin: '0 auto', padding: '28px 24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
-        {/* Hero Banner */}
-        <div className="saas-card-spec" style={{ padding: '24px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '28px' }}>
+        {/* Hero Banner (No numeric score) */}
+        <div className="saas-card-spec" style={{ padding: '24px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '28px', flexWrap: 'wrap' }}>
           <div>
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px' }}>
-              <span className="pill-tag" style={{ fontSize: '12px' }}>AI Adaptive Evaluation</span>
+              <span className="pill-tag" style={{ fontSize: '12px' }}>Interview Complete</span>
             </div>
             <h1 style={{ fontSize: '24px', fontWeight: 800, color: 'var(--main-heading)', margin: '0 0 6px 0', letterSpacing: '-0.4px', fontFamily: 'var(--font-heading)' }}>
-              {currentConfig.trackName || 'DSA & Coding Interview'} — {currentConfig.role || 'Software Engineer'}
+              {currentConfig.trackName || 'Interview'} — {currentConfig.role || 'Software Engineer'}
             </h1>
             <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: 0, fontFamily: 'var(--font-body)' }}>
               Difficulty: {currentConfig.difficulty || 'Adaptive AI'} · Duration: {formatTime(elapsedSeconds || (currentReport.sessionDuration ? currentReport.sessionDuration * 60 : 0) || 0)}
             </p>
           </div>
 
-          <div style={{ textAlign: 'center', flexShrink: 0 }}>
-            <div style={{ fontSize: '52px', fontWeight: 900, color: GRADE_COLOR[derivedGrade] || '#34343A', lineHeight: 1, fontFamily: 'var(--font-heading)' }}>
-              {displayScore !== null ? displayScore : '—'}
-            </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>/ 100</div>
-            <div style={{ fontSize: '16px', fontWeight: 800, color: GRADE_COLOR[derivedGrade] || '#111827', marginTop: '4px' }}>
-              {derivedGrade !== '—' ? `Grade ${derivedGrade}` : 'Grade —'}
-            </div>
-            <div style={{ fontSize: '12px', marginTop: '6px', padding: '3px 12px', borderRadius: '10px',
-              backgroundColor: derivedHireRec?.includes('Yes') ? '#F3F4F6' : '#F3F4F6',
-              color: derivedHireRec?.includes('Yes') ? '#111827' : '#111827',
-              fontWeight: 700, border: '1px solid',
-              borderColor: derivedHireRec?.includes('Yes') ? '#E5E7EB' : '#E5E7EB' }}>
-              Hire Rec: {derivedHireRec || '—'}
-            </div>
+          <div style={{
+            padding: '10px 18px',
+            borderRadius: '10px',
+            backgroundColor: '#EAECE8',
+            border: '1px solid #D8D2CE',
+            color: '#526257',
+            fontSize: '13px',
+            fontWeight: 700,
+          }}>
+            Feedback &amp; Solutions Ready
           </div>
         </div>
 
-        {/* ── Simple 2-Pillar Scorecard (Technical 70% + Cognitive 30%) & Plain-English Next Steps ── */}
-        <>
-            {/* Two Separate Weighted Score Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '18px' }}>
-              <div className="saas-card-spec" style={{ padding: '20px 22px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main)' }}>Technical Content</span>
-                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '6px', backgroundColor: '#EEF2FF', color: '#3730A3' }}>
-                    {techWeight}% Weight
-                  </span>
-                </div>
-                <div style={{ fontSize: '30px', fontWeight: 900, color: '#111827', marginBottom: '8px' }}>
-                  {techScore}<span style={{ fontSize: '15px', fontWeight: 600, color: '#6B7280' }}>/100</span>
-                </div>
-                <div style={{ height: '7px', borderRadius: '4px', backgroundColor: '#E5E7EB', overflow: 'hidden', marginBottom: '10px' }}>
-                  <div style={{ width: `${techScore}%`, height: '100%', backgroundColor: '#3730A3', borderRadius: '4px' }} />
-                </div>
-                <p style={{ fontSize: '12.5px', color: 'var(--text-body)', margin: 0, lineHeight: 1.5 }}>
-                  {techScore >= 80
-                    ? 'Your answers were clear, accurate, and covered the key points well.'
-                    : techScore >= 65
-                      ? 'You understood the main ideas, though a few details or examples were missing.'
-                      : 'Some answers were incomplete or missed core concepts—focus on basics first.'}
-                </p>
-              </div>
+        {/* ── Cognitive & Behavioral Ways to Improve (Based on Live Interview Behavior, No Scores) ── */}
+        {(() => {
+          const eyeScore = currentReport.eye_contact_score ?? 88;
+          const stressVal = currentReport.stress_score ?? 25;
+          const fearVal = currentReport.fear_score ?? 15;
+          const fillerCount = currentReport.filler_word_count ?? 0;
+          const commScore = currentReport.communication_score ?? 80;
+          const tabSwitches = currentReport.tab_switches ?? 0;
+          const phoneAlerts = currentReport.phone_alerts ?? 0;
 
-              <div className="saas-card-spec" style={{ padding: '20px 22px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-main)' }}>Cognitive & Composure</span>
-                  <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '6px', backgroundColor: '#ECFDF5', color: '#065F46' }}>
-                    {cogWeight}% Weight
-                  </span>
-                </div>
-                <div style={{ fontSize: '30px', fontWeight: 900, color: '#111827', marginBottom: '8px' }}>
-                  {cogScore}<span style={{ fontSize: '15px', fontWeight: 600, color: '#6B7280' }}>/100</span>
-                </div>
-                <div style={{ height: '7px', borderRadius: '4px', backgroundColor: '#E5E7EB', overflow: 'hidden', marginBottom: '10px' }}>
-                  <div style={{ width: `${cogScore}%`, height: '100%', backgroundColor: '#059669', borderRadius: '4px' }} />
-                </div>
-                <p style={{ fontSize: '12.5px', color: 'var(--text-body)', margin: 0, lineHeight: 1.5 }}>
-                  {cogScore >= 80
-                    ? 'You stayed calm, kept steady eye focus on the screen, and spoke clearly.'
-                    : cogScore >= 65
-                      ? 'Mostly steady, with a few moments of nervousness or looking away.'
-                      : 'You seemed tense or distracted on camera—slowing down will help a lot.'}
-                </p>
-              </div>
-            </div>
+          const behaviorTips = [];
+          if (eyeScore < 75) {
+            behaviorTips.push({
+              area: 'Eye Contact & Screen Focus',
+              advice: 'You looked away from the screen several times during the session. Keep your gaze centered near the camera lens while speaking and thinking.',
+            });
+          } else {
+            behaviorTips.push({
+              area: 'Eye Contact & Screen Focus',
+              advice: 'You maintained steady eye contact on screen. Keep anchoring your gaze on the camera when emphasizing key points.',
+            });
+          }
 
-            {/* Plain-English Inference & What To Do Next */}
+          if (stressVal >= 55 || fearVal >= 50) {
+            behaviorTips.push({
+              area: 'Composure & Stress Control',
+              advice: 'Signs of tension or nervousness appeared during harder questions. Take a 2-second slow breath before answering and structure your first sentence calmly.',
+            });
+          } else {
+            behaviorTips.push({
+              area: 'Composure & Stress Control',
+              advice: 'Your facial composure stayed calm and steady. Continue pacing your breathing before complex follow-up questions.',
+            });
+          }
+
+          if (fillerCount >= 4 || commScore < 70) {
+            behaviorTips.push({
+              area: 'Speech Pace & Fluency',
+              advice: 'Frequent pauses or filler words were noticed. Slow down slightly and use short, structured sentences (Point → Example → Result).',
+            });
+          } else {
+            behaviorTips.push({
+              area: 'Speech Pace & Fluency',
+              advice: 'Your delivery was clear and well-paced. Keep pausing briefly between ideas instead of rushing.',
+            });
+          }
+
+          if (tabSwitches > 0 || phoneAlerts > 0) {
+            behaviorTips.push({
+              area: 'Attention & Environment',
+              advice: 'Window switches or external distractions were detected. Close other tabs and silence devices before starting real interviews.',
+            });
+          }
+
+          return (
             <div className="saas-card-spec" style={{ padding: '22px 24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
-                <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-                  What This Means &amp; What To Do Next
-                </h3>
-                <span style={{ fontSize: '12px', fontWeight: 700, padding: '4px 10px', borderRadius: '999px', backgroundColor: '#F3F4F6', color: '#111827' }}>
-                  {simpleStatus}
-                </span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {simpleSteps.map((step, i) => (
-                  <div key={i} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', padding: '10px 12px', backgroundColor: '#F9FAFB', borderRadius: '8px', border: '1px solid #E5E7EB' }}>
-                    <span style={{ fontWeight: 800, color: '#526257', fontSize: '13px', minWidth: '18px' }}>{i + 1}.</span>
-                    <span style={{ fontSize: '13.5px', color: 'var(--text-body)', lineHeight: 1.5 }}>{step}</span>
+              <h3 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 14px 0' }}>
+                Cognitive &amp; Behavioral Ways to Improve
+              </h3>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                {behaviorTips.map((tip, i) => (
+                  <div key={i} style={{ padding: '14px 16px', backgroundColor: '#FCF9F6', borderRadius: '10px', border: '1px solid #D8D2CE' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--main-heading)', marginBottom: '4px' }}>
+                      {tip.area}
+                    </div>
+                    <div style={{ fontSize: '13px', color: 'var(--text-body)', lineHeight: 1.5 }}>
+                      {tip.advice}
+                    </div>
                   </div>
                 ))}
               </div>
-              {(currentReport.total_penalties > 0) && (
-                <div style={{ marginTop: '12px', fontSize: '12.5px', color: '#991B1B', fontWeight: 600 }}>
-                  Note: {currentReport.total_penalties} points were deducted for tab switches, phone alerts, or looking away from the screen.
+            </div>
+          );
+        })()}
+
+        {/* ── Solutions Only for Wrong / Incomplete Answers (No Numeric Scores) ── */}
+        {(() => {
+          const allReviews = currentReport.question_reviews || [];
+          const wrongReviews = allReviews.filter(
+            (rev) => rev.is_correct === false || (rev.score != null && rev.score < 70)
+          );
+
+          return (
+            <div className="saas-card-spec" style={{ padding: '26px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '8px' }}>
+                <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-main)', margin: 0, letterSpacing: '-0.3px' }}>
+                  Solutions for Wrong &amp; Incomplete Answers
+                </h3>
+                <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-muted)' }}>
+                  {wrongReviews.length} {wrongReviews.length === 1 ? 'Question' : 'Questions'} to Review
+                </span>
+              </div>
+
+              {wrongReviews.length === 0 ? (
+                <div style={{
+                  padding: '18px 20px',
+                  borderRadius: '10px',
+                  backgroundColor: '#EAECE8',
+                  border: '1px solid #D8D2CE',
+                  color: '#526257',
+                  fontSize: '14px',
+                  fontWeight: 700,
+                }}>
+                  All your answers were strong and accurate—no corrections needed.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                  {wrongReviews.map((rev, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: '20px 22px',
+                        borderRadius: '12px',
+                        border: '1px solid #D8D2CE',
+                        background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', marginBottom: '14px' }}>
+                        <span style={{
+                          padding: '4px 10px',
+                          borderRadius: '6px',
+                          backgroundColor: '#F5EBE6',
+                          color: '#9A6854',
+                          border: '1px solid #D8D2CE',
+                          fontSize: '12.5px',
+                          fontWeight: 800,
+                          flexShrink: 0,
+                          marginTop: '2px',
+                        }}>
+                          Q{rev.question_number || idx + 1}
+                        </span>
+                        <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--main-heading)', lineHeight: 1.45 }}>
+                          {rev.question}
+                        </span>
+                      </div>
+
+                      <div style={{
+                        fontSize: '14px',
+                        color: '#34343A',
+                        padding: '12px 14px',
+                        backgroundColor: '#FCF9F6',
+                        borderRadius: '10px',
+                        border: '1px solid #D8D2CE',
+                        marginBottom: '10px',
+                        lineHeight: 1.55,
+                      }}>
+                        <strong style={{ color: '#34343A', fontSize: '13px', display: 'block', marginBottom: '4px' }}>Your Answer:</strong>
+                        <span style={{ color: rev.user_answer ? '#34343A' : '#89878A' }}>
+                          {rev.user_answer || '(No verbal response recorded)'}
+                        </span>
+                      </div>
+
+                      {rev.what_was_missing && (
+                        <div style={{
+                          fontSize: '13.5px',
+                          color: '#9F1239',
+                          padding: '12px 14px',
+                          backgroundColor: '#FFF1F2',
+                          borderRadius: '10px',
+                          border: '1px solid #FECDD3',
+                          marginBottom: '10px',
+                          lineHeight: 1.55,
+                        }}>
+                          <strong style={{ color: '#881337' }}>What Was Missing: </strong>
+                          {rev.what_was_missing}
+                        </div>
+                      )}
+
+                      <div style={{
+                        fontSize: '13.5px',
+                        color: '#14532D',
+                        padding: '12px 14px',
+                        backgroundColor: '#F0FDF4',
+                        borderRadius: '10px',
+                        border: '1px solid #BBF7D0',
+                        lineHeight: 1.55,
+                      }}>
+                        <strong style={{ color: '#14532D' }}>Solution: </strong>
+                        {rev.ideal_answer || 'Structure your answer around core principles, trade-offs, and a concrete example.'}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
-
-            {/* Strengths + Weak Areas */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-              <div className="saas-card-spec" style={{ padding: '18px' }}>
-                <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', margin: '0 0 10px 0' }}>Strengths</h3>
-                {uniqueStrengths.length > 0
-                  ? <div>{uniqueStrengths.map((s, i) => <Tag key={i} text={s} type="strength" />)}</div>
-                  : <p style={{ fontSize: '13px', color: '#9CA3AF', margin: 0 }}>Complete questions to see your strengths.</p>}
-              </div>
-              <div className="saas-card-spec" style={{ padding: '18px' }}>
-                <h3 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-main)', margin: '0 0 10px 0' }}>Areas to Improve</h3>
-                {uniqueWeaknesses.length > 0
-                  ? <div>{uniqueWeaknesses.map((s, i) => <Tag key={i} text={s} type="weak" />)}</div>
-                  : <p style={{ fontSize: '13px', color: '#9CA3AF', margin: 0 }}>No weak areas identified — great performance!</p>}
-              </div>
-            </div>
-
-            {/* Question-by-Question Deep Evaluation Review (Pastel Theme, Larger Fonts, No Emojis) */}
-            {currentReport.question_reviews?.length > 0 && (
-              <div className="saas-card-spec" style={{ padding: '26px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                  <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-main)', margin: 0, letterSpacing: '-0.3px' }}>
-                    Question-by-Question Performance Audit
-                  </h3>
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-muted)' }}>
-                    {currentReport.question_reviews.length} Question{currentReport.question_reviews.length > 1 ? 's' : ''} Evaluated
-                  </span>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  {currentReport.question_reviews.map((rev, idx) => {
-                    const isHigh = rev.score >= 75;
-                    const isMed = rev.score >= 50;
-
-                    return (
-                      <div
-                        key={idx}
-                        style={{
-                          padding: '20px 22px',
-                          borderRadius: '12px',
-                          border: '1px solid #D8D2CE',
-                          background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)',
-                          boxShadow: '0 1px 4px rgba(0, 0, 0, 0.02)',
-                        }}
-                      >
-                        {/* Question Header & Score Badge */}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '14px', gap: '14px' }}>
-                          <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', flex: 1 }}>
-                            <span style={{
-                              padding: '4px 10px',
-                              borderRadius: '6px',
-                              backgroundColor: '#EAECE8',
-                              color: '#526257',
-                              border: '1px solid #D8D2CE',
-                              fontSize: '12.5px',
-                              fontWeight: 800,
-                              flexShrink: 0,
-                              marginTop: '2px',
-                            }}>
-                              Q{rev.question_number || idx + 1}
-                            </span>
-                            <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--main-heading)', lineHeight: 1.45 }}>
-                              {rev.question}
-                            </span>
-                          </div>
-                          <div style={{
-                            padding: '4px 12px',
-                            borderRadius: '8px',
-                            backgroundColor: rev.score >= 80 ? '#EAECE8' : rev.score >= 50 ? '#F5EBE6' : '#F5EBE6',
-                            color: rev.score >= 80 ? '#526257' : rev.score >= 50 ? '#9A6854' : '#9A6854',
-                            border: '1px solid #D8D2CE',
-                            fontSize: '12px',
-                            fontWeight: 800,
-                            flexShrink: 0,
-                          }}>
-                            {rev.verdict || `${rev.score}/100`}
-                          </div>
-                        </div>
-
-                        {/* Candidate Response Box */}
-                        <div style={{
-                          fontSize: '14.5px',
-                          color: '#34343A',
-                          padding: '14px 16px',
-                          backgroundColor: '#FCF9F6',
-                          borderRadius: '10px',
-                          border: '1px solid #D8D2CE',
-                          marginBottom: '12px',
-                          lineHeight: 1.6,
-                        }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                            <strong style={{ color: '#34343A', fontSize: '13.5px' }}>Candidate Response:</strong>
-                            {rev.emotion && (
-                              <span style={{
-                                fontSize: '12px',
-                                fontWeight: 700,
-                                padding: '3px 10px',
-                                borderRadius: '6px',
-                                backgroundColor: '#F3E8FF',
-                                color: '#6B21A8',
-                                border: '1px solid #E9D5FF',
-                              }}>
-                                Tone: {rev.emotion.primaryEmotion} ({rev.emotion.positivityRatio}% Positivity)
-                              </span>
-                            )}
-                          </div>
-                          <div style={{ fontStyle: rev.user_answer ? 'normal' : 'italic', color: rev.user_answer ? '#34343A' : '#89878A' }}>
-                            {rev.user_answer || '(No verbal response recorded before question progression)'}
-                          </div>
-                        </div>
-
-                        {/* Analysis Grid (Pastel Mint & Pastel Rose) */}
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', fontSize: '13.5px', marginBottom: '10px' }}>
-                          <div style={{
-                            padding: '12px 14px',
-                            backgroundColor: '#F0FDF4',
-                            borderRadius: '10px',
-                            color: '#166534',
-                            border: '1px solid #BBF7D0',
-                            lineHeight: 1.55,
-                          }}>
-                            <div style={{ fontWeight: 800, marginBottom: '4px', color: '#14532D' }}>
-                              Strengths Identified:
-                            </div>
-                            {rev.what_was_right}
-                          </div>
-
-                          <div style={{
-                            padding: '12px 14px',
-                            backgroundColor: '#FFF1F2',
-                            borderRadius: '10px',
-                            color: '#9F1239',
-                            border: '1px solid #FECDD3',
-                            lineHeight: 1.55,
-                          }}>
-                            <div style={{ fontWeight: 800, marginBottom: '4px', color: '#881337' }}>
-                              Areas for Growth & Refinement:
-                            </div>
-                            {rev.what_was_missing}
-                          </div>
-                        </div>
-
-                        {/* Tone & Communication Coaching (Pastel Ice Blue) */}
-                        {rev.emotion?.coachingAdvice && (
-                          <div style={{
-                            fontSize: '13.5px',
-                            color: '#526257',
-                            padding: '12px 14px',
-                            backgroundColor: '#EAECE8',
-                            borderRadius: '10px',
-                            border: '1px solid #D8D2CE',
-                            marginBottom: '10px',
-                            lineHeight: 1.55,
-                          }}>
-                            <strong style={{ color: '#34343A' }}>Tone & Communication Coaching: </strong>
-                            {rev.emotion.coachingAdvice}
-                          </div>
-                        )}
-
-                        {/* Solution (Pastel Amber / Cream) */}
-                        {rev.ideal_answer && (
-                          <div style={{
-                            fontSize: '13.5px',
-                            color: '#92400E',
-                            padding: '12px 14px',
-                            backgroundColor: '#FFFBEB',
-                            borderRadius: '10px',
-                            border: '1px solid #FDE68A',
-                            lineHeight: 1.55,
-                          }}>
-                            <strong style={{ color: '#78350F' }}>Solution: </strong>
-                            {rev.ideal_answer}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-        </>
+          );
+        })()}
 
         {/* Bottom CTA */}
         <div style={{ display: 'flex', justifyContent: 'center', gap: '14px', paddingBottom: '24px' }}>

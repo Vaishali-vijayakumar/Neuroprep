@@ -92,21 +92,21 @@ const LLD_PATTERNS = [
 
 // ── Track-specific configuration schema for all 12 tracks ─────────────────────
 const TRACK_FIELDS = {
-  hr:                { label: 'HR Interview',         fields: ['role', 'company', 'experience', 'hrPracticeTopic', 'hrInterviewTone', 'workPreference', 'joiningTime', 'aboutUser'] },
-  tech:              { label: 'Technical Interview',  fields: ['role', 'company', 'experience', 'codingLang', 'techSubjects', 'techInterviewFocus', 'techInterviewTone', 'techProjects', 'aboutUser'] },
-  dsa:               { label: 'DSA & Coding',         fields: ['codingLang', 'difficulty_dsa', 'timeLimitPerProblem', 'evaluationFocus', 'complexityRequirement', 'proctoringMode'] },
-  system_design:     { label: 'System Design & Architecture (HLD & LLD)', fields: ['codingLang', 'difficulty_dsa', 'timeLimitPerProblem', 'evaluationFocus', 'complexityRequirement', 'proctoringMode'] },
-  behavioral:        { label: 'Behavioral & Managerial', fields: ['role', 'company', 'experience', 'teamSize', 'leadershipStyle', 'achievements', 'resume', 'jobDescription'] },
-  gd:                { label: 'Group Discussion',     fields: ['gdTopic', 'industry', 'gdParticipants', 'discussionRole'] },
-  group_discussion:  { label: 'Group Discussion',     fields: ['gdTopic', 'industry', 'gdParticipants', 'discussionRole'] },
-  communication:     { label: 'Communication',        fields: ['role', 'experience', 'commScenario', 'targetAccent', 'speechPaceTarget'] },
-  ai_ml:             { label: 'AI / ML',              fields: ['role', 'experience', 'aimlTopics', 'mlFramework', 'modelType', 'resume'] },
-  devops:            { label: 'DevOps',               fields: ['role', 'experience', 'devopsTools', 'cloudProvider', 'cicdPlatform', 'infraType'] },
-  cloud:             { label: 'Cloud',                fields: ['role', 'experience', 'cloudProvider', 'cloudServices', 'cloudArchGoal'] },
-  cybersec:          { label: 'Cybersecurity',        fields: ['role', 'experience', 'securityDomains', 'threatScenario', 'complianceStandard'] },
-  cybersecurity:     { label: 'Cybersecurity',        fields: ['role', 'experience', 'securityDomains', 'threatScenario', 'complianceStandard'] },
-  qa:                { label: 'QA / Testing',         fields: ['role', 'experience', 'qaTools', 'testingTypes', 'codingLang'] },
-  custom:            { label: 'Custom Builder',       fields: ['role', 'company', 'techSubjects', 'codingLang', 'experience', 'jobDescription', 'questionCount'] },
+  hr:                { label: 'HR Interview',         fields: ['role', 'experience'] },
+  tech:              { label: 'Technical Interview',  fields: ['role', 'experience', 'techSubjects'] },
+  dsa:               { label: 'DSA & Coding',         fields: ['codingLang', 'difficulty_dsa'] },
+  system_design:     { label: 'System Design & Architecture (HLD & LLD)', fields: ['codingLang', 'difficulty_dsa'] },
+  behavioral:        { label: 'Behavioral & Managerial', fields: ['role', 'experience'] },
+  gd:                { label: 'Group Discussion',     fields: ['gdTopic', 'discussionRole'] },
+  group_discussion:  { label: 'Group Discussion',     fields: ['gdTopic', 'discussionRole'] },
+  communication:     { label: 'Communication',        fields: ['role', 'commScenario'] },
+  ai_ml:             { label: 'AI / ML',              fields: ['role', 'experience', 'aimlTopics'] },
+  devops:            { label: 'DevOps',               fields: ['role', 'experience', 'devopsTools'] },
+  cloud:             { label: 'Cloud',                fields: ['role', 'experience', 'cloudProvider'] },
+  cybersec:          { label: 'Cybersecurity',        fields: ['role', 'experience', 'securityDomains'] },
+  cybersecurity:     { label: 'Cybersecurity',        fields: ['role', 'experience', 'securityDomains'] },
+  qa:                { label: 'QA / Testing',         fields: ['role', 'experience', 'qaTools'] },
+  custom:            { label: 'Custom Builder',       fields: ['role', 'experience', 'techSubjects'] },
 };
 
 // ── Design tokens — Earthy Sage & Terracotta Dashboard Theme ──────────────────

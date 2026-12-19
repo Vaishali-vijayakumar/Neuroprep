@@ -380,18 +380,10 @@ export class FaceEngine {
     const eyeMidY = (lm[33].y + lm[263].y) / 2;
     const vertRatio = (noseTip.y - eyeMidY) / (chin.y - noseTip.y + 1e-6);
 
-    // Iris gaze (refined landmarks)
-    let isGazeDown = false;
-    if (lm[468] && lm[473]) {
-      const leftIris  = (lm[468].y - lm[159].y) / (lm[145].y - lm[159].y + 1e-6);
-      const rightIris = (lm[473].y - lm[386].y) / (lm[374].y - lm[386].y + 1e-6);
-      if ((leftIris + rightIris) / 2 > 0.58) isGazeDown = true;
-    }
-
     let headPose = 'forward';
-    if (Math.abs(dx) > 0.16)                                  headPose = dx < 0 ? 'right' : 'left';
-    else if (dy > 0.11 || vertRatio > 0.62 || isGazeDown)    headPose = 'down';
-    else if (dy < -0.13 || vertRatio < 0.28)                  headPose = 'up';
+    if (Math.abs(dx) > 0.20)                      headPose = dx < 0 ? 'right' : 'left';
+    else if (dy > 0.18 || vertRatio > 0.72)       headPose = 'down';
+    else if (dy < -0.18 || vertRatio < 0.22)      headPose = 'up';
 
     // 2D Iris + Head-Pose Gaze Monitor (catches off-screen eye movement even when head is still)
     const gazeRes = this.eyeGazeMonitor.process(lm, headPose, eyeOpen);

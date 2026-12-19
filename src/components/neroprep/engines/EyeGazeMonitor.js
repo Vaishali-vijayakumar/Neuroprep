@@ -16,8 +16,8 @@
 
 export class EyeGazeMonitor {
   constructor({
-    warnAfterSeconds = 1.5,
-    violationAfterSeconds = 4.0,
+    warnAfterSeconds = 2.5,
+    violationAfterSeconds = 5.0,
     violationCooldownMs = 8000,
   } = {}) {
     this.warnAfterSeconds = warnAfterSeconds;
@@ -87,10 +87,10 @@ export class EyeGazeMonitor {
 
       // Auto-calibrate center gaze during initial forward-facing frames
       if (!this.isCalibrated && headPose === 'forward') {
-        if (irisX > 0.34 && irisX < 0.66 && irisY > 0.30 && irisY < 0.65) {
+        if (irisX > 0.28 && irisX < 0.72 && irisY > 0.25 && irisY < 0.75) {
           this._calSamplesX.push(irisX);
           this._calSamplesY.push(irisY);
-          if (this._calSamplesX.length >= 15) {
+          if (this._calSamplesX.length >= 10) {
             this.baseX = this._calSamplesX.reduce((a, b) => a + b, 0) / this._calSamplesX.length;
             this.baseY = this._calSamplesY.reduce((a, b) => a + b, 0) / this._calSamplesY.length;
             this.isCalibrated = true;
@@ -109,15 +109,15 @@ export class EyeGazeMonitor {
     const dy = this._smoothY - this.baseY;
 
     // Determine gaze direction fusing head pose + 2D iris offset
-    // Note: webcam is mirrored, so dx < -0.12 corresponds to looking right, dx > 0.12 to left
+    // Tolerant thresholds so normal laptop screen viewing & camera eye contact stay 'center'
     let gazeDirection = 'center';
     if (headPose !== 'forward') {
       gazeDirection = headPose;
-    } else if (hasIris) {
-      if (dx > 0.125)       gazeDirection = 'left';
-      else if (dx < -0.125) gazeDirection = 'right';
-      else if (dy > 0.13)   gazeDirection = 'down';
-      else if (dy < -0.14)  gazeDirection = 'up';
+    } else if (hasIris && this.isCalibrated) {
+      if (dx > 0.20)        gazeDirection = 'left';
+      else if (dx < -0.20)  gazeDirection = 'right';
+      else if (dy > 0.22)   gazeDirection = 'down';
+      else if (dy < -0.22)  gazeDirection = 'up';
     }
 
     const isOffCenterNow = gazeDirection !== 'center';

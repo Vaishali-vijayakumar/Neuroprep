@@ -178,8 +178,8 @@ export class FaceStressModel {
 
     // ── Cognitive load label ──────────────────────────────────────────────────
     let cognitiveLoad = 'Low';
-    if (stressIndex >= 55 || fearScore >= 60) cognitiveLoad = 'High';
-    else if (stressIndex >= 28 || fearScore >= 30) cognitiveLoad = 'Moderate';
+    if (stressIndex >= 70 || fearScore >= 68) cognitiveLoad = 'High';
+    else if (stressIndex >= 38 || fearScore >= 40) cognitiveLoad = 'Moderate';
 
     // ── Primary emotion label ─────────────────────────────────────────────────
     let primaryEmotion = 'Calm';

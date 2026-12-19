@@ -89,19 +89,18 @@ export class StressScorer {
     if (this.audioData) {
       const { volume = 0, wpm = 0, silenceDuration = 0, isVoice = false } = this.audioData;
 
-      if (volume > 0) {
-        if (volume < 8)       audioScore += 18; // Mumbling / confidence loss
-        else if (volume > 82) audioScore += 22; // Vocal strain / shouting
+      if (isVoice && volume > 0) {
+        if (volume < 8)       audioScore += 12; // Mumbling / confidence loss
+        else if (volume > 82) audioScore += 18; // Vocal strain / shouting
       }
 
-      if (wpm > 0) {
-        if (wpm > 185)      audioScore += Math.min(30, (wpm - 170) * 0.8); // Rushing panic
-        else if (wpm < 55)  audioScore += 22; // Severe word-retrieval hesitation
+      if (isVoice && wpm > 0) {
+        if (wpm > 185)      audioScore += Math.min(24, (wpm - 170) * 0.7); // Rushing panic
+        else if (wpm < 55)  audioScore += 14; // Severe word-retrieval hesitation
       }
 
-      if (silenceDuration > 8000)      audioScore += 35; // 8s+ cognitive freeze
-      else if (silenceDuration > 4000) audioScore += 20; // 4s+ block
-      else if (silenceDuration > 2000) audioScore += 10;
+      if (silenceDuration > 20000)      audioScore += 16; // Prolonged cognitive freeze
+      else if (silenceDuration > 12000) audioScore += 8;  // Extended pause
     }
 
     // ── 3. Behavioral & Downward Gaze Anomaly Stream ─────────────────────────
@@ -156,8 +155,8 @@ export class StressScorer {
     );
 
     let cognitiveLoad = 'Low';
-    if (smoothed >= 56 || phoneReadingDetected) cognitiveLoad = 'High';
-    else if (smoothed >= 30 || downwardFocusDetected) cognitiveLoad = 'Moderate';
+    if (smoothed >= 70 || phoneReadingDetected) cognitiveLoad = 'High';
+    else if (smoothed >= 38 || downwardFocusDetected) cognitiveLoad = 'Moderate';
 
     const result = {
       score: smoothed,

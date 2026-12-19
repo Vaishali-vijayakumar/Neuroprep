@@ -151,8 +151,8 @@ export default function SidePanel({
   }
 
   const loadPct   = Math.min(100, Math.max(5, fusedScore));
-  const isHigh    = fusedScore >= 55 || fearScore >= 55;
-  const isMedium  = !isHigh && (fusedScore >= 28 || fearScore >= 28);
+  const isHigh    = fusedScore >= 70 || fearScore >= 68;
+  const isMedium  = !isHigh && (fusedScore >= 38 || fearScore >= 40);
   const loadColor = isHigh ? '#DC2626' : isMedium ? '#D97706' : '#526257';
   const loadLabel = isHigh ? 'High' : isMedium ? 'Moderate' : 'Low';
 

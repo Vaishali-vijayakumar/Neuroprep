@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import useInterviewStore from '../../store/interviewStore';
 import VideoFeed from './VideoFeed';
 import MonacoEditorPanel from './MonacoEditorPanel';
-import SidePanel from './SidePanel';
 import CodingRoom from './CodingRoom';
 
 import { VoiceEngine } from './engines/VoiceEngine';
@@ -235,10 +234,15 @@ export default function InterviewRoom() {
     ? faceTelemetry.stressScore
     : (faceTelemetry?.cognitiveLoad === 'High' ? 82 : (stressIndex || 0));
 
-  // Tactical Pause • Cognitive Reset: ONLY if fear reaches 75% continuously for 30 seconds
+  // Calm Anchor trigger: ONLY if fear >= 75% continuously for 5 minutes (300s) OR heavy stammering
   const isHighFearContinuous = (faceTelemetry?.fearScore || 0) >= 75;
+  const repeatedStumbles = ((userAnswerText || '').match(/\b([a-zA-Z]{2,})\s+\1\b/gi) || []).length;
+  const isHeavyStammering =
+    (vocalAnalysis?.stammerCount || 0) >= 3 ||
+    (vocalAnalysis?.fillerCount || 0) >= 6 ||
+    repeatedStumbles >= 3;
 
-  // Track if fear >= 75% remains strictly continuous for 30 seconds
+  // Track if fear >= 75% remains strictly continuous for 5 minutes (300s)
   useEffect(() => {
     if (isCalmModalActive) return;
 
@@ -246,7 +250,7 @@ export default function InterviewRoom() {
       if (isHighFearContinuous) {
         setDistractionSeconds((prev) => {
           const nextVal = prev + 1;
-          if (nextVal >= 30) {
+          if (nextVal >= 300) {
             setIsCalmModalActive(true);
             return 0; // Reset counter once triggered
           }
@@ -260,6 +264,19 @@ export default function InterviewRoom() {
 
     return () => clearInterval(fearTimer);
   }, [isHighFearContinuous, isCalmModalActive]);
+
+  // Trigger Calm Anchor on heavy stammering (once per episode)
+  const stammerTriggeredRef = useRef(false);
+  useEffect(() => {
+    if (!isHeavyStammering) {
+      stammerTriggeredRef.current = false;
+      return;
+    }
+    if (!isCalmModalActive && !stammerTriggeredRef.current) {
+      stammerTriggeredRef.current = true;
+      setIsCalmModalActive(true);
+    }
+  }, [isHeavyStammering, isCalmModalActive]);
 
   // Handler for closing the modal and resuming interview
   const handleReadyResume = () => {
@@ -325,41 +342,7 @@ export default function InterviewRoom() {
 
   const hasNudgedRef = useRef(false);
 
-  // High Stress / Fear Detection -> Triggers Visual AI Avatar Empathy Nudge (Visual Only, No Audio Intrusion)
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const { isElevated, aiStatus: currentAiStatus, isCalmModalActive: calmActive } = stressRefs.current;
-      if (calmActive || hasNudgedRef.current || currentAiStatus !== 'listening') {
-        setHighStressSeconds(0);
-        return;
-      }
-
-      if (isElevated) {
-        setHighStressSeconds((prev) => {
-          const next = prev + 1;
-          if (next >= 4 && !hasNudgedRef.current) {
-            hasNudgedRef.current = true;
-            const phrase = EMPATHY_NUDGE_PHRASES[Math.floor(Math.random() * EMPATHY_NUDGE_PHRASES.length)];
-            setIsEmpathyNudgeActive(true);
-            setEmpathyNudgeText(phrase);
-            setHasNudgedForQ(true);
-
-            // Silent visual posture only — never speak over candidate or hijack speech synthesis!
-            setTimeout(() => {
-              setIsEmpathyNudgeActive(false);
-            }, 6000);
-
-            return 0;
-          }
-          return next;
-        });
-      } else {
-        setHighStressSeconds((prev) => (prev > 0 ? Math.max(0, prev - 1) : 0));
-      }
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [isHeyGenStreaming]);
+  // Frequent fear/stress popups disabled — Calm Anchor triggers only on 5-min continuous fear or heavy stammering.
 
   // Strict Tab switch / Window blur proctoring detection with Visual Modal Alert
   useEffect(() => {
@@ -1586,166 +1569,14 @@ return (
       )}
 
 
-      {/* High-Visibility Floating Proctor Phone Alert */}
-      {faceTelemetry.phoneReadingDetected && (
-        <div style={{
-          backgroundColor: '#FEF2F2',
-          border: '2px solid #EF4444',
-          borderRadius: '12px',
-          padding: '12px 18px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '14px',
-          boxShadow: '0 6px 20px rgba(239, 68, 68, 0.2)',
-          animation: 'bubbleFloatIn 0.3s ease'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span style={{ fontSize: '24px' }}>🚨</span>
-            <div>
-              <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#991B1B' }}>
-                PROCTORING WARNING: MOBILE PHONE DETECTED
-              </div>
-              <div style={{ fontSize: '12px', color: '#B91C1C', marginTop: '2px', fontWeight: 600 }}>
-                {faceTelemetry.phoneAlertReason || 'Mobile device detected in camera feed. External screen scanning (Google Lens / photo capture) is prohibited.'}
-              </div>
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-            <span style={{
-              fontSize: '11px',
-              fontWeight: 800,
-              backgroundColor: '#FEE2E2',
-              color: '#991B1B',
-              padding: '4px 10px',
-              borderRadius: '6px',
-              border: '1px solid #FCA5A5'
-            }}>
-              Violation #{faceTelemetry.phoneAlerts || 1} Logged
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* High-Visibility Off-Screen Eye Gaze Proctoring Alert */}
-      {faceTelemetry.isLookingAwayFromScreen && !faceTelemetry.phoneReadingDetected && (
-        <div style={{
-          backgroundColor: '#FEF2F2',
-          border: '2px solid #F97316',
-          borderRadius: '12px',
-          padding: '10px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-          boxShadow: '0 4px 16px rgba(249, 115, 22, 0.18)',
-          animation: 'bubbleFloatIn 0.25s ease'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '20px' }}>👀</span>
-            <div>
-              <div style={{ fontSize: '13px', fontWeight: 800, color: '#9A3412' }}>
-                EYES OFF SCREEN DETECTED ({String(faceTelemetry.gazeDirection || 'away').toUpperCase()})
-              </div>
-              <div style={{ fontSize: '11.5px', color: '#C2410C', marginTop: '1px', fontWeight: 600 }}>
-                Please keep your eyes focused on the screen ({faceTelemetry.gazeAwaySeconds || 0}s off-screen). Looking away is logged by proctoring.
-              </div>
-            </div>
-          </div>
-          <span style={{
-            fontSize: '11px',
-            fontWeight: 800,
-            backgroundColor: '#FFEDD5',
-            color: '#9A3412',
-            padding: '4px 9px',
-            borderRadius: '6px',
-            border: '1px solid #FDBA74',
-            flexShrink: 0
-          }}>
-            Gaze Flags: {faceTelemetry.gazeViolations || 0}
-          </span>
-        </div>
-      )}
-
-      {/* High-Visibility Fear / Anxiety Detection Banner (Triggers only on genuine acute fear >= 55%) */}
-      {((faceTelemetry?.fearScore || 0) >= 55 || (faceTelemetry?.maskedPanicDetected && (faceTelemetry?.fearScore || 0) >= 45)) && !faceTelemetry.phoneReadingDetected && (
-        <div style={{
-          backgroundColor: '#FFFBEB',
-          border: '1.5px solid #F59E0B',
-          borderRadius: '12px',
-          padding: '10px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-          boxShadow: '0 4px 16px rgba(245, 158, 11, 0.15)',
-          animation: 'bubbleFloatIn 0.3s ease'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '20px' }}>🧘</span>
-            <div>
-              <div style={{ fontSize: '13px', fontWeight: 800, color: '#92400E' }}>
-                {faceTelemetry?.maskedPanicDetected ? 'Autonomic Surge & Masked Panic Detected' : 'Elevated Fear & Stress Detected'}
-              </div>
-              <div style={{ fontSize: '11.5px', color: '#B45309', marginTop: '1px' }}>
-                Take a gentle breath. You can pause and structure your answer at your own pace.
-              </div>
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{
-              fontSize: '11px',
-              fontWeight: 800,
-              backgroundColor: '#FEF3C7',
-              color: '#92400E',
-              padding: '3px 8px',
-              borderRadius: '6px',
-              border: '1px solid #FCD34D'
-            }}>
-              {faceTelemetry.fearScore}% Fear Index
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* CANDIDATE VOICE-FIRST RESPONSE PANEL WITH LIVE TRANSCRIPT */}
+      {/* CANDIDATE RESPONSE PANEL */}
       <div style={{
         background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)', border: `1px solid ${BORDER}`, borderRadius: '14px',
         padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '14px',
         boxShadow: 'var(--shadow-3d-card)'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{
-              width: '38px', height: '38px', borderRadius: '50%',
-              backgroundColor: aiStatus === 'listening' ? 'var(--btn-sage)' : '#EAECE8',
-              color: aiStatus === 'listening' ? '#F7F3EE' : 'var(--text-muted)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontWeight: 700, fontSize: '14px',
-            }}>
-              🎤
-            </div>
-            <div>
-              <p style={{ margin: 0, fontSize: '14px', fontWeight: 800, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>
-                {aiStatus === 'listening' ? 'Speech-to-Text Active — Speak your answer' : 'AI Turn'}
-              </p>
-              <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-body)' }}>
-                Speaking Time: {formatTimer(responseTimer)} · {((userAnswerText || interimText || '').trim().split(/\s+/).filter(Boolean).length) > 0 ? `${(userAnswerText || interimText || '').trim().split(/\s+/).filter(Boolean).length} words` : 'Waiting for voice...'}
-              </p>
-            </div>
-          </div>
-
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            {/* Word Count Indicator (Cap: 400 words max to prevent STT freezes) */}
-            <span style={{
-              fontSize: '12px', fontWeight: 600,
-              color: ((userAnswerText || interimText || '').trim().split(/\s+/).filter(Boolean).length) > 380 ? 'var(--accent-terracotta)' : 'var(--text-muted)',
-              backgroundColor: '#EAECE8', padding: '4px 8px', borderRadius: '4px', border: `1px solid ${BORDER}`,
-              fontFamily: 'var(--font-body)'
-            }}>
-              {(userAnswerText || interimText || '').trim().split(/\s+/).filter(Boolean).length} / 400 words max
-            </span>
-
             {/* Cognitive Defusion: Reset Mindset Button */}
             <button
               onClick={() => setIsCalmModalActive(true)}
@@ -1899,30 +1730,6 @@ return (
             {/* Hidden FaceMesh Canvas */}
             <canvas ref={canvasRef} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', transform: 'scaleX(-1)' }} />
 
-            {/* Proactive Phone / Downward Reading Detection Alert */}
-            {faceTelemetry.phoneReadingDetected && (
-              <div style={{
-                position: 'absolute', top: '12px', left: '12px', right: '12px', zIndex: 20,
-                backgroundColor: 'rgba(154, 104, 84, 0.95)',
-                color: '#FFFFFF',
-                border: '1px solid rgba(255, 255, 255, 0.4)',
-                borderRadius: '8px',
-                padding: '8px 12px',
-                fontSize: '12px',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                boxShadow: '0 4px 14px rgba(154, 104, 84, 0.4)',
-                animation: 'bubbleFloatIn 0.3s ease'
-              }}>
-                <span style={{ fontSize: '15px' }}>📱</span>
-                <span>
-                  {faceTelemetry.phoneAlertReason || 'Phone Detected in Camera or Continuous Downward/Sideward Gaze (≥20s)'}
-                </span>
-              </div>
-            )}
-
             {/* Mic / Cam Toggles overlay bottom right */}
             <div style={{ position: 'absolute', bottom: '12px', right: '12px', display: 'flex', gap: '6px' }}>
               <button onClick={toggleMic} style={{
@@ -1941,122 +1748,11 @@ return (
               </button>
             </div>
           </div>
-
-          {/* ── "Impulsive Speech" Speedometer & Attentional Biofeedback Ring ── */}
-          {(() => {
-            const spokenWordCount = (userAnswerText || '').trim().split(/\s+/).filter(Boolean).length;
-            const liveWpm = responseTimer >= 2 && spokenWordCount >= 2
-              ? Math.min(240, Math.round((spokenWordCount / (responseTimer / 60))))
-              : (audioMetrics?.wpm > 0 ? audioMetrics.wpm : 0);
-
-            const isSpiking = liveWpm >= 158;
-            const isIdeal = liveWpm >= 115 && liveWpm < 158;
-            const isDeliberate = liveWpm > 0 && liveWpm < 115;
-
-            const glowColor = isSpiking ? '#D97706' : isIdeal ? '#16A34A' : '#526257';
-            const bgColor = isSpiking ? '#FEF3C7' : isIdeal ? '#DCFCE7' : '#F5EBE6';
-            const borderColor = isSpiking ? '#F59E0B' : isIdeal ? '#22C55E' : '#D8D2CE';
-
-            return (
-              <div style={{
-                background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)',
-                border: `1.5px solid ${borderColor}`,
-                borderRadius: '12px',
-                padding: '12px 16px',
-                boxShadow: 'var(--shadow-3d-card)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '8px',
-                animation: isSpiking ? 'slowingWaveRipple 2.5s infinite' : 'none',
-                transition: 'all 0.3s ease'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    {/* Glowing Biofeedback Ring */}
-                    <div style={{
-                      width: '12px',
-                      height: '12px',
-                      borderRadius: '50%',
-                      backgroundColor: glowColor,
-                      boxShadow: `0 0 10px ${glowColor}`,
-                      transition: 'all 0.3s ease'
-                    }} />
-                    <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--main-heading)', textTransform: 'uppercase', letterSpacing: '0.4px', fontFamily: 'var(--font-heading)' }}>
-                      Speech Speedometer
-                    </span>
-                  </div>
-
-                  <span style={{
-                    fontSize: '0.78rem',
-                    fontWeight: 800,
-                    color: glowColor,
-                    backgroundColor: bgColor,
-                    padding: '2px 8px',
-                    borderRadius: '8px',
-                    border: `1px solid ${borderColor}`
-                  }}>
-                    {liveWpm > 0 ? `${liveWpm} WPM` : 'Optimal Baseline (130-150 WPM)'}
-                  </span>
-                </div>
-
-                {/* Visual Pacing Segmented Bar */}
-                <div style={{ position: 'relative', height: '6px', backgroundColor: '#E5E7EB', borderRadius: '4px', overflow: 'hidden' }}>
-                  <div style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    height: '100%',
-                    width: `${Math.min(100, Math.max(10, (liveWpm / 220) * 100))}%`,
-                    backgroundColor: glowColor,
-                    borderRadius: '4px',
-                    transition: 'width 0.4s ease, background-color 0.3s ease'
-                  }} />
-                </div>
-
-                {/* Attentional Deployment Micro-Feedback */}
-                <div style={{ fontSize: '0.74rem', color: '#66666B', lineHeight: 1.35, display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  {isSpiking ? (
-                    <span style={{ color: '#B45309', fontWeight: 700 }}>
-                      🌊 <strong>{'Spike Detected (>160 WPM):'}</strong> Ease your pace, take an intentional breath between thoughts.
-                    </span>
-                  ) : isIdeal ? (
-                    <span style={{ color: '#15803D', fontWeight: 700 }}>
-                      ✨ <strong>Steady Rhythm:</strong> Clear, articulate pace in the target 130–150 WPM zone.
-                    </span>
-                  ) : isDeliberate ? (
-                    <span>
-                      🎯 <strong>Deliberate & Thoughtful:</strong> Paced delivery under 115 WPM.
-                    </span>
-                  ) : (
-                    <span>
-                      💡 <strong>Pacing Biofeedback:</strong> Maintains steady green in the ideal 130–150 WPM zone.
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
         </div>
 
           </div>
 
         </div>
-
-      {/* Right View: Pure Monochrome SidePanel */}
-      <div style={{ width: '340px', flexShrink: 0 }}>
-        <SidePanel
-          faceTelemetry={faceTelemetry}
-          audioMetrics={audioMetrics}
-          vocalAnalysis={vocalAnalysis}
-          userAnswerText={userAnswerText}
-          interimText={interimText}
-          onSendAnswer={handleUserAnswer}
-          aiStatus={aiStatus}
-          elapsedSeconds={elapsedSeconds}
-          tabSwitchCount={tabSwitchCount}
-          liveDistractionScore={liveDistractionScore}
-        />
-      </div>
 
     </div>
 

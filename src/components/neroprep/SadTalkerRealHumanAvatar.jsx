@@ -11,97 +11,97 @@ export const SADTALKER_TRACK_PERSONAS = {
     name: 'Maya',
     role: 'HR Talent Lead',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&q=90'
   },
   tech: {
     name: 'Alex',
     role: 'Technical Specialist',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&q=90'
   },
   dsa: {
     name: 'Aria',
     role: 'DSA Evaluator',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&q=90'
   },
   coding: {
     name: 'Aria',
     role: 'Live Coding Lead',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&q=90'
   },
   system_design: {
     name: 'Daniel',
     role: 'System Architect',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&q=90'
   },
   lld: {
     name: 'Daniel',
     role: 'LLD Specialist',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&q=90'
   },
   behavioral: {
     name: 'Maya',
     role: 'Behavioral Evaluator',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=1200&q=90'
   },
   managerial: {
     name: 'Sarah',
     role: 'Engineering Manager',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=1200&q=90'
   },
   project: {
     name: 'Alex',
     role: 'Project Viva Examiner',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&q=90'
   },
   resume: {
     name: 'Sarah',
     role: 'Resume Examiner',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=1200&q=90'
   },
   stress: {
     name: 'Victor',
     role: 'Stress Interviewer',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&q=90'
   },
   ai_ml: {
     name: 'Nova',
     role: 'AI / ML Specialist',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&q=90'
   },
   cybersecurity: {
     name: 'Cipher',
     role: 'Security Architect',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&q=90'
   },
   cloud: {
     name: 'Marcus',
     role: 'Cloud Architect',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&q=90'
   },
   devops: {
     name: 'Soren',
     role: 'DevOps Engineer',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&q=90'
   },
   default: {
     name: 'Morgan',
     role: 'AI Interviewer',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=85'
+    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&q=90'
   }
 };
 
@@ -129,7 +129,7 @@ export default function SadTalkerRealHumanAvatar({
     if (!text) return;
 
     let cancelled = false;
-    const apiBase = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || 'http://127.0.0.1:8000';
+    const apiBase = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || 'http://localhost:8000';
     const controller = new AbortController();
     const tid = setTimeout(() => controller.abort(), 120000);
 
@@ -200,7 +200,7 @@ export default function SadTalkerRealHumanAvatar({
           width: '100%',
           height: '100%',
           objectFit: 'cover',
-          objectPosition: 'center top',
+          objectPosition: 'center 18%',
           animation: isSpeaking ? 'humanSpeakPulse 2.4s ease-in-out infinite' : 'humanIdleBreath 4.5s ease-in-out infinite',
           filter: isEmpathyActive ? 'contrast(1.06) saturate(1.1)' : 'contrast(1.03) saturate(1.02)',
           zIndex: 1,
@@ -222,7 +222,7 @@ export default function SadTalkerRealHumanAvatar({
             width: '100%',
             height: '100%',
             objectFit: 'cover',
-            objectPosition: 'center top',
+            objectPosition: 'center 18%',
             zIndex: 4,
           }}
         />

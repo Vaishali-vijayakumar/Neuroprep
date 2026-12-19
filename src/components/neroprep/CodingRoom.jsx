@@ -661,12 +661,13 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  return {
  question_number: idx + 1,
  question: `${q.title} (${q.difficulty || 'Medium'})`,
- user_answer: att.score !== undefined ? `Submitted solution: ${att.outcome || 'Evaluated'} (${score}/100)` : 'No submission recorded before session conclusion.',
+ user_answer: att.score !== undefined ? `Submitted solution (${att.outcome || 'Evaluated'})` : 'No submission recorded before session conclusion.',
  score: score,
- verdict: score >= 80 ? 'Optimal Solution' : score >= 40 ? 'Partial Solution' : 'Incomplete / 0 Marks',
+ is_correct: score >= 70,
+ verdict: score >= 80 ? 'Optimal Solution' : score >= 40 ? 'Partial Solution' : 'Incomplete',
  what_was_right: score >= 80 ? 'Passed test cases with optimal data structure state management.' : score > 0 ? 'Handled primary case logic.' : 'Attempted problem space formulation.',
  what_was_missing: score >= 80 ? 'None — optimal implementation.' : 'Edge-case handling, full testcase coverage, and asymptotic runtime bounds.',
- ideal_answer: `Apply standard optimal pattern with optimal asymptotic time and space bounds.`,
+ ideal_answer: q.approach || `Apply ${q.patternName || 'optimal'} pattern with clean time and space complexity.`,
  };
  });
 
@@ -965,7 +966,7 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  <canvas ref={canvasRef} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
  </div>
  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#89878A', marginTop: '8px' }}>
- <span>Stress: <strong style={{ color: '#FFFFFF' }}>{faceData.stressScore || 28}/100</strong></span>
+ <span>Focus: <strong style={{ color: '#FFFFFF' }}>{(faceData.stressScore || 28) > 65 ? 'High Load' : 'Steady'}</strong></span>
  <span>Eye Contact: <strong style={{ color: '#FFFFFF' }}>{Math.round(faceData.eyeContact || 92)}%</strong></span>
  {phoneUseCount > 0 && <span style={{ color: '#F87171', fontWeight: 700 }}>️ {phoneUseCount} Phone Alert{phoneUseCount > 1 ? 's' : ''}</span>}
  </div>
@@ -1203,7 +1204,7 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  Ready for AI Evaluation?
  </div>
  <div style={{ fontSize: '13px', color: C.textMuted, maxWidth: '440px', margin: '0 auto 16px auto', lineHeight: 1.5 }}>
- Click <strong>Submit Solution</strong> to execute all comprehensive test cases, perform algorithmic analysis, and generate your live interview scorecard.
+ Click <strong>Submit Solution</strong> to run all test cases and review feedback and optimal approaches.
  </div>
  <button
  onClick={handleSubmit}

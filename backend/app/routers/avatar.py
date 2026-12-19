@@ -38,15 +38,19 @@ class AvatarSpeakRequest(BaseModel):
 
 @router.get("/status")
 async def avatar_status():
+    higgsfield_key = bool((os.getenv("HIGGSFIELD_API_KEY") or os.getenv("HF_KEY") or "").strip())
+    higgsfield_model = os.getenv("HIGGSFIELD_MODEL", "higgsfield-ai/speak/v2").strip()
     hf_token = bool(os.getenv("HF_TOKEN", "").strip())
     hf_space = os.getenv("HF_AVATAR_SPACE", "").strip()
     hf_endpoint = os.getenv("HF_AVATAR_ENDPOINT", "").strip()
     return {
-        "configured": bool(hf_space or hf_endpoint),
+        "configured": bool(higgsfield_key or hf_space or hf_endpoint),
+        "higgsfield_configured": higgsfield_key,
+        "higgsfield_model": higgsfield_model if higgsfield_key else None,
         "hf_token_set": hf_token,
         "hf_avatar_space": hf_space or None,
         "hf_avatar_endpoint": hf_endpoint or None,
-        "fallback": "talkinghead_3d",
+        "fallback": "facemesh_lipsync",
     }
 
 
@@ -101,14 +105,87 @@ async def _synthesize_tts_audio(text: str, voice_gender: str) -> Optional[str]:
     return None
 
 
+def _extract_video_url(result) -> Optional[str]:
+    if isinstance(result, str) and result.startswith("http"):
+        return result
+    if isinstance(result, dict):
+        for key in ("video", "output", "result", "data"):
+            val = result.get(key)
+            if isinstance(val, dict) and isinstance(val.get("url"), str):
+                return val["url"]
+            if isinstance(val, str) and val.startswith("http"):
+                return val
+        if isinstance(result.get("url"), str):
+            return result["url"]
+    return None
+
+
+async def _generate_with_higgsfield(
+    text: str,
+    image_url: str,
+    voice_gender: str,
+    cached_mp4: str,
+    higgsfield_key: str,
+    model_id: str,
+) -> Optional[dict]:
+    tmp_audio = await _synthesize_tts_audio(text, voice_gender)
+    if not tmp_audio:
+        return None
+    try:
+        # Ensure SDK sees HF_KEY if user configured HIGGSFIELD_API_KEY
+        if not os.getenv("HF_KEY") and higgsfield_key:
+            os.environ["HF_KEY"] = higgsfield_key
+
+        import higgsfield_client
+
+        audio_url = higgsfield_client.upload_file(tmp_audio)
+        result = await higgsfield_client.subscribe_async(
+            model_id,
+            arguments={
+                "prompt": "Professional technical interviewer speaking clearly and naturally to the camera, natural head movement and studio lighting",
+                "image_url": image_url,
+                "audio_url": audio_url,
+                "quality": os.getenv("HIGGSFIELD_QUALITY", "high"),
+            },
+        )
+        video_url = _extract_video_url(result)
+        if video_url:
+            async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+                vid_resp = await client.get(video_url)
+                if vid_resp.status_code == 200 and len(vid_resp.content) > 1000:
+                    with open(cached_mp4, "wb") as f:
+                        f.write(vid_resp.content)
+                    return {
+                        "success": True,
+                        "cached": False,
+                        "video_url": f"/api/avatar/media/{os.path.basename(cached_mp4)}",
+                        "provider": f"higgsfield:{model_id}",
+                    }
+    except ImportError:
+        print("[Avatar Higgsfield] higgsfield-client not installed; run pip install higgsfield-client")
+    except Exception as e:
+        print(f"[Avatar Higgsfield] generation note: {e}")
+    finally:
+        if tmp_audio and os.path.exists(tmp_audio):
+            try:
+                os.remove(tmp_audio)
+            except Exception:
+                pass
+    return None
+
+
 @router.post("/speak")
 async def generate_avatar_video(req: AvatarSpeakRequest):
     clean_text = (req.text or "").strip()
     if not clean_text:
-        return {"success": False, "fallback": "talkinghead", "reason": "Empty text"}
+        return {"success": False, "fallback": "facemesh_lipsync", "reason": "Empty text"}
+
+    higgsfield_key = (os.getenv("HIGGSFIELD_API_KEY") or os.getenv("HF_KEY") or "").strip()
+    higgsfield_model = os.getenv("HIGGSFIELD_MODEL", "higgsfield-ai/speak/v2").strip()
+    provider_tag = f"higgsfield:{higgsfield_model}" if higgsfield_key else "hf"
 
     cache_key = hashlib.sha1(
-        f"{req.persona_image_url}|{req.voice_gender}|{clean_text[:300]}".encode("utf-8")
+        f"{provider_tag}|{req.persona_image_url}|{req.voice_gender}|{clean_text[:300]}".encode("utf-8")
     ).hexdigest()[:16]
     cached_mp4 = os.path.join(_CACHE_DIR, f"{cache_key}.mp4")
 
@@ -120,6 +197,19 @@ async def generate_avatar_video(req: AvatarSpeakRequest):
             "provider": "cache",
         }
 
+    # 1. Primary: High-end Higgsfield Speak model
+    if higgsfield_key:
+        hf_res = await _generate_with_higgsfield(
+            clean_text,
+            req.persona_image_url,
+            req.voice_gender,
+            cached_mp4,
+            higgsfield_key,
+            higgsfield_model,
+        )
+        if hf_res:
+            return hf_res
+
     hf_endpoint = os.getenv("HF_AVATAR_ENDPOINT", "").strip()
     hf_space = os.getenv("HF_AVATAR_SPACE", "").strip()
     hf_token = os.getenv("HF_TOKEN", "").strip() or None
@@ -127,8 +217,8 @@ async def generate_avatar_video(req: AvatarSpeakRequest):
     if not hf_endpoint and not hf_space:
         return {
             "success": False,
-            "fallback": "talkinghead",
-            "reason": "Set HF_AVATAR_SPACE (e.g. TMElyralab/MuseTalk) or HF_AVATAR_ENDPOINT in backend/.env",
+            "fallback": "facemesh_lipsync",
+            "reason": "Set HIGGSFIELD_API_KEY (or HF_KEY) in backend/.env to enable Higgsfield Speak.",
         }
 
     # 1. Custom FastAPI/Gradio HTTP endpoint (e.g. Colab T4 + MuseTalk)

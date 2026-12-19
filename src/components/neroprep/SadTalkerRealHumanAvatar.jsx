@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 /**
- * 100% Real-Human Video AI Interviewer Avatar.
- * Uses real widescreen webcam MP4 video clips (`/avatars/female_interviewer.mp4` and
- * `/avatars/male_interviewer.mp4`) with live playback-rate modulation for natural
- * speaking vs. attentive listening, plus Hugging Face EchoMimic lip-synced clips
- * from `/api/avatar/speak` when available.
+ * Photorealistic AI Interviewer Avatar.
+ * Uses high-end Higgsfield Speak / backend lip-synced video clips from `/api/avatar/speak`
+ * when available, with real-time MediaPipe FaceMesh lip-sync on the interviewer portrait
+ * when TTS is playing live (no mismatched pre-recorded standard videos).
  */
 export const SADTALKER_TRACK_PERSONAS = {
   hr: {
@@ -13,112 +12,96 @@ export const SADTALKER_TRACK_PERSONAS = {
     role: 'HR Talent Lead',
     body: 'F',
     posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/female_interviewer.mp4'
   },
   tech: {
     name: 'Alex',
     role: 'Technical Specialist',
     body: 'M',
     posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/male_interviewer.mp4'
   },
   dsa: {
     name: 'Aria',
     role: 'DSA Evaluator',
     body: 'F',
     posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/female_interviewer.mp4'
   },
   coding: {
     name: 'Aria',
     role: 'Live Coding Lead',
     body: 'F',
     posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/female_interviewer.mp4'
   },
   system_design: {
     name: 'Daniel',
     role: 'System Architect',
     body: 'M',
     posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/male_interviewer.mp4'
   },
   lld: {
     name: 'Daniel',
     role: 'LLD Specialist',
     body: 'M',
     posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/male_interviewer.mp4'
   },
   behavioral: {
     name: 'Maya',
     role: 'Behavioral Evaluator',
     body: 'F',
     posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/female_interviewer.mp4'
   },
   managerial: {
     name: 'Sarah',
     role: 'Engineering Manager',
     body: 'F',
     posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/female_interviewer.mp4'
   },
   project: {
     name: 'Alex',
     role: 'Project Viva Examiner',
     body: 'M',
     posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/male_interviewer.mp4'
   },
   resume: {
     name: 'Sarah',
     role: 'Resume Examiner',
     body: 'F',
     posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/female_interviewer.mp4'
   },
   stress: {
     name: 'Victor',
     role: 'Stress Interviewer',
     body: 'M',
     posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/male_interviewer.mp4'
   },
   ai_ml: {
     name: 'Nova',
     role: 'AI / ML Specialist',
     body: 'F',
     posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/female_interviewer.mp4'
   },
   cybersecurity: {
     name: 'Cipher',
     role: 'Security Architect',
     body: 'M',
     posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/male_interviewer.mp4'
   },
   cloud: {
     name: 'Marcus',
     role: 'Cloud Architect',
     body: 'M',
     posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/male_interviewer.mp4'
   },
   devops: {
     name: 'Soren',
     role: 'DevOps Engineer',
     body: 'M',
     posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/male_interviewer.mp4'
   },
   default: {
     name: 'Morgan',
     role: 'AI Interviewer',
     body: 'F',
     posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90',
-    videoUrl: '/avatars/female_interviewer.mp4'
   }
 };
 
@@ -208,7 +191,7 @@ export default function SadTalkerRealHumanAvatar({
   }, [disableAutoFetch, videoUrlOverride, isSpeaking, spokenText, persona.posterUrl, persona.body, cleanTrackId]);
 
   const lipSyncSrc = isSpeaking ? (videoUrlOverride || realVideoUrl) : null;
-  const activeSrc = lipSyncSrc || persona.videoUrl;
+  const activeSrc = lipSyncSrc || '';
   const hasLipSyncVideo = Boolean(lipSyncSrc);
 
   // Load persona portrait & detect exact mouth landmarks via MediaPipe FaceMesh for audio-synced lip animation

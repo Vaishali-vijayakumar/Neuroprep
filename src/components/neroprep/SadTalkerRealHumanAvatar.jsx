@@ -160,15 +160,15 @@ export default function SadTalkerRealHumanAvatar({
         const boxAspect = cw / ch;
         let dw, dh, dx, dy;
         if (boxAspect > imgAspect) {
-          // Wide horizontal panel: fit height so full head & face are always visible
-          dh = ch;
+          // Wide horizontal panel: fit height with headroom so full head & face are always visible
+          dh = ch * 0.95;
           dw = dh * imgAspect;
           dx = (cw - dw) / 2;
-          dy = 0;
+          dy = ch * 0.025;
         } else {
-          dw = cw;
+          dw = cw * 0.95;
           dh = dw / imgAspect;
-          dx = 0;
+          dx = cw * 0.025;
           dy = (ch - dh) / 2;
         }
 
@@ -181,27 +181,27 @@ export default function SadTalkerRealHumanAvatar({
         if (speaking) {
           // Expressive conversational head movement while asking question
           tx = Math.sin(t * 1.6) * (cw * 0.008);
-          ty = Math.sin(t * 2.8) * (ch * 0.012);
-          rot = Math.sin(t * 1.2) * 0.024;
-          scale = 1.07 + Math.sin(t * 2.0) * 0.012;
+          ty = Math.sin(t * 2.8) * (ch * 0.010);
+          rot = Math.sin(t * 1.2) * 0.022;
+          scale = 1.02 + Math.sin(t * 2.0) * 0.01;
         } else if (listening) {
           // Clear attentive head nods every ~2.6s reacting to interviewee speaking
           const nodCycle = (t % 2.6) / 2.6;
           const nodPulse = nodCycle < 0.34 ? Math.sin((nodCycle / 0.34) * Math.PI) : 0;
           tx = Math.sin(t * 0.85) * (cw * 0.006);
-          ty = nodPulse * (ch * 0.028) + Math.sin(t * 1.3) * (ch * 0.006);
-          rot = Math.sin(t * 0.9) * 0.022 + (empathy ? 0.025 : 0);
-          scale = 1.06 + nodPulse * 0.015 + Math.sin(t * 1.2) * 0.008;
+          ty = nodPulse * (ch * 0.024) + Math.sin(t * 1.3) * (ch * 0.005);
+          rot = Math.sin(t * 0.9) * 0.02 + (empathy ? 0.022 : 0);
+          scale = 1.015 + nodPulse * 0.012 + Math.sin(t * 1.2) * 0.006;
         } else if (thinking) {
           // Thoughtful slight head tilt while analyzing
           tx = Math.sin(t * 0.7) * (cw * 0.006);
-          ty = Math.sin(t * 1.1) * (ch * 0.007);
-          rot = 0.032 + Math.sin(t * 0.8) * 0.012;
-          scale = 1.065;
+          ty = Math.sin(t * 1.1) * (ch * 0.006);
+          rot = 0.028 + Math.sin(t * 0.8) * 0.01;
+          scale = 1.02;
         } else {
           // Gentle breathing
-          ty = Math.sin(t * 1.4) * (ch * 0.006);
-          scale = 1.055 + Math.sin(t * 1.4) * 0.008;
+          ty = Math.sin(t * 1.4) * (ch * 0.005);
+          scale = 1.01 + Math.sin(t * 1.4) * 0.006;
         }
 
         // Natural eye-blink cycle every ~3.0s (180ms blink)

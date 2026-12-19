@@ -167,9 +167,9 @@ export default function SadTalkerRealHumanAvatar({
         width,
         height,
         position: 'relative',
-        borderRadius: '16px',
+        borderRadius: '14px',
         overflow: 'hidden',
-        background: 'radial-gradient(circle at 50% 35%, #2D3B33 0%, #161D19 100%)',
+        background: '#EAECE8',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center'

@@ -375,15 +375,21 @@ export default function SadTalkerRealHumanAvatar({
         }}
       />
 
-      {/* Photorealistic Hugging Face EchoMimic Talking-Head Video Layer (when ZeroGPU quota allows) */}
-      {realVideoUrl && isSpeaking && (
+      {/* Photorealistic Hugging Face EchoMimic Talking-Head Video Layer (live clip or bundled local MP4) */}
+      {isSpeaking && (realVideoUrl || persona.body === 'F') && (
         <video
-          src={realVideoUrl}
+          key={realVideoUrl || '/avatars/female_speaking.mp4'}
+          src={realVideoUrl || '/avatars/female_speaking.mp4'}
           autoPlay
+          loop={!realVideoUrl}
           playsInline
           muted
-          onEnded={() => setRealVideoUrl(null)}
-          onError={() => setRealVideoUrl(null)}
+          onEnded={() => {
+            if (realVideoUrl) setRealVideoUrl(null);
+          }}
+          onError={() => {
+            if (realVideoUrl) setRealVideoUrl(null);
+          }}
           style={{
             position: 'absolute',
             inset: 0,

@@ -208,6 +208,8 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  // Execution & Submissions
  const [running, setRunning] = useState(false);
  const [submitting, setSubmitting] = useState(false);
+ const [ending, setEnding] = useState(false);
+ const endingRef = useRef(false);
  const [testResults, setTestResults] = useState([]);
  const [consoleOutput, setConsoleOutput] = useState('');
  const [submitResult, setSubmitResult] = useState(null);
@@ -580,10 +582,27 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  };
 
  const handleFinishSession = async () => {
- // If the candidate wrote code for the current problem but hasn't submitted yet, evaluate it
- const existingProblem = (scoringEngine.current.submissions || []).find((s) => s.problemTitle === currentQ?.title);
- if (!existingProblem && code && problemData) {
+ if (endingRef.current) return;
+ endingRef.current = true;
+ setEnding(true);
+
+ // Stop video hardware immediately
  try {
+ if (faceEngineRef.current) faceEngineRef.current.stop();
+ if (sharedStream) sharedStream.getTracks().forEach(t => t.stop());
+ } catch (_) {}
+
+ // If the candidate wrote custom code for the current problem but hasn't submitted yet,
+ // evaluate it with a strict 2s timeout so End Interview never hangs.
+ const existingProblem = (scoringEngine.current.submissions || []).find((s) => s.problemTitle === currentQ?.title);
+ const langKey = LANG_KEY[language] || 'python';
+ const starterTemplate = (problemData?.starterCode?.[langKey] || '').trim();
+ const trimmedCode = (code || '').trim();
+ const hasCustomCode = trimmedCode.length > 10 && trimmedCode !== starterTemplate;
+
+ if (!existingProblem && hasCustomCode && problemData) {
+ try {
+ const evalPromise = (async () => {
  const results = await runAllTestCases();
  const passed = results.filter((r) => r.passed).length;
  const total = Math.max(results.length, 1);
@@ -594,6 +613,13 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  problemData,
  testCases: problemData?.testCases || [],
  });
+ return { results, passed, total, integrity };
+ })();
+ const evalTimedOut = new Promise((resolve) => setTimeout(() => resolve(null), 2000));
+ const evalRes = await Promise.race([evalPromise, evalTimedOut]);
+
+ if (evalRes) {
+ const { passed, total, integrity } = evalRes;
  const allPassed = passed === total && total > 0 && !integrity.isCheatDetected;
  const lines = (code || '').split('\n').filter((l) => l.trim() && !l.trim().startsWith('//')).length;
  const hasMeaningfulCode = (code || '').trim().length > 10 && lines > 1;
@@ -619,9 +645,11 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  outcome: allPassed ? 'optimal' : passed > 0 ? 'partially_correct' : 'incorrect',
  pattern: currentQ.patternName,
  });
+ }
  } catch (_) {}
  }
 
+ try {
  const report = scoringEngine.current.generateReport();
  
  // 1. Raw code performance score from testcases and algorithmic evaluation matrix
@@ -728,6 +756,23 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  setReport(enriched);
  useInterviewStore.getState().endInterview(enriched);
  if (onEndSession) onEndSession(enriched);
+ } catch (err) {
+ console.error('Finish session fallback:', err);
+ const fallbackReport = {
+ overall_score: 0,
+ code_score: 0,
+ grade: 'D',
+ hire_recommendation: 'Incomplete Session',
+ trackId: isSystemDesign ? 'system_design' : 'dsa',
+ trackName: isSystemDesign ? 'System Design & Architecture (HLD & LLD)' : 'DSA & Coding Interview',
+ role: 'Software Engineer',
+ executive_summary: 'Coding interview session concluded.',
+ question_reviews: [],
+ };
+ setReport(fallbackReport);
+ useInterviewStore.getState().endInterview(fallbackReport);
+ if (onEndSession) onEndSession(fallbackReport);
+ }
  };
 
  const activeTestCase = (problemData?.testCases || []).find((tc) => tc.id === activeCaseId) || (problemData?.testCases?.[0]);
@@ -829,6 +874,7 @@ export default function CodingRoom({ config = {}, onEndSession }) {
           </button>
           <button
  onClick={handleFinishSession}
+ disabled={ending}
  style={{
  padding: '6px 14px',
  borderRadius: '6px',
@@ -837,10 +883,11 @@ export default function CodingRoom({ config = {}, onEndSession }) {
  backgroundColor: '#F5EBE6',
  color: '#4F5056',
  border: '1px solid #D8D2CE',
- cursor: 'pointer',
+ cursor: ending ? 'wait' : 'pointer',
+ opacity: ending ? 0.65 : 1,
  }}
  >
- End Interview
+ {ending ? 'Ending...' : 'End Interview'}
  </button>
  </div>
  </div>

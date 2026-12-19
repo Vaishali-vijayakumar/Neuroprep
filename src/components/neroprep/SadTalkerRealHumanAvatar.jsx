@@ -155,20 +155,21 @@ export default function SadTalkerRealHumanAvatar({
         const listening = mode === 'listening';
         const thinking = mode === 'thinking';
 
-        // Compute cover-crop source rect centered at (50%, 35%)
+        // Fit full face & shoulders inside horizontal panel without cropping top/chin
         const imgAspect = img.naturalWidth / img.naturalHeight;
         const boxAspect = cw / ch;
-        let sw, sh, sx, sy;
+        let dw, dh, dx, dy;
         if (boxAspect > imgAspect) {
-          sw = img.naturalWidth;
-          sh = sw / boxAspect;
-          sx = 0;
-          sy = Math.max(0, Math.min(img.naturalHeight - sh, (img.naturalHeight - sh) * 0.35));
+          // Wide horizontal panel: fit height so full head & face are always visible
+          dh = ch;
+          dw = dh * imgAspect;
+          dx = (cw - dw) / 2;
+          dy = 0;
         } else {
-          sh = img.naturalHeight;
-          sw = sh * boxAspect;
-          sx = Math.max(0, (img.naturalWidth - sw) * 0.5);
-          sy = 0;
+          dw = cw;
+          dh = dw / imgAspect;
+          dx = 0;
+          dy = (ch - dh) / 2;
         }
 
         // Behavioral head motion reacting to the interviewee
@@ -219,34 +220,34 @@ export default function SadTalkerRealHumanAvatar({
         ctx.scale(scale, scale);
         ctx.translate(-cw / 2, -ch / 2);
 
-        // Draw full base frame
-        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+        // Draw full face & shoulders cleanly (zero cropping)
+        ctx.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, dx, dy, dw, dh);
 
         // Subtle jaw/chin drop when speaking so mouth visibly articulates
         if (jawOpen > 0.05) {
           const splitY = 0.56;
-          const dropPx = jawOpen * (ch * 0.011);
-          const sLowerY = sy + sh * splitY;
-          const sLowerH = sh * (1 - splitY);
-          const dLowerY = ch * splitY;
-          const dLowerH = ch * (1 - splitY);
+          const dropPx = jawOpen * (dh * 0.011);
+          const sLowerY = img.naturalHeight * splitY;
+          const sLowerH = img.naturalHeight * (1 - splitY);
+          const dLowerY = dy + dh * splitY;
+          const dLowerH = dh * (1 - splitY);
 
           // Soft lip-line shadow for natural mouth opening
-          const grad = ctx.createRadialGradient(cw * 0.5, dLowerY, 1, cw * 0.5, dLowerY, cw * 0.06);
+          const grad = ctx.createRadialGradient(dx + dw * 0.5, dLowerY, 1, dx + dw * 0.5, dLowerY, dw * 0.06);
           grad.addColorStop(0, `rgba(45, 22, 20, ${0.32 * jawOpen})`);
           grad.addColorStop(1, 'rgba(45, 22, 20, 0)');
           ctx.fillStyle = grad;
-          ctx.fillRect(cw * 0.4, dLowerY - ch * 0.02, cw * 0.2, ch * 0.05);
+          ctx.fillRect(dx + dw * 0.4, dLowerY - dh * 0.02, dw * 0.2, dh * 0.05);
 
-          ctx.drawImage(img, sx, sLowerY, sw, sLowerH, 0, dLowerY + dropPx, cw, dLowerH);
+          ctx.drawImage(img, 0, sLowerY, img.naturalWidth, sLowerH, dx, dLowerY + dropPx, dw, dLowerH);
         }
 
         // Subtle eyelid blink compression across upper-eye band
         if (blink > 0.08) {
-          const eyeY = ch * 0.41;
-          const eyeH = ch * 0.055;
+          const eyeY = dy + dh * 0.41;
+          const eyeH = dh * 0.055;
           ctx.fillStyle = `rgba(38, 28, 24, ${0.18 * blink})`;
-          ctx.fillRect(cw * 0.34, eyeY, cw * 0.32, eyeH * blink);
+          ctx.fillRect(dx + dw * 0.34, eyeY, dw * 0.32, eyeH * blink);
         }
 
         ctx.restore();
@@ -347,7 +348,25 @@ export default function SadTalkerRealHumanAvatar({
         }
       `}</style>
 
-      {/* Fallback High-Res Portrait Image */}
+      {/* Soft Ambient Backdrop Fill (blends horizontal panel edges seamlessly) */}
+      <img
+        src={persona.posterUrl}
+        alt=""
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          objectPosition: 'center 30%',
+          filter: 'blur(24px) brightness(0.92) saturate(0.9)',
+          transform: 'scale(1.12)',
+          zIndex: 0,
+        }}
+      />
+
+      {/* Fallback High-Res Portrait Image (full face visible) */}
       <img
         src={persona.posterUrl}
         alt={persona.name}
@@ -356,8 +375,8 @@ export default function SadTalkerRealHumanAvatar({
           inset: 0,
           width: '100%',
           height: '100%',
-          objectFit: 'cover',
-          objectPosition: 'center 35%',
+          objectFit: 'contain',
+          objectPosition: 'center center',
           zIndex: 1,
         }}
       />
@@ -395,8 +414,8 @@ export default function SadTalkerRealHumanAvatar({
             inset: 0,
             width: '100%',
             height: '100%',
-            objectFit: 'cover',
-            objectPosition: 'center 35%',
+            objectFit: 'contain',
+            objectPosition: 'center center',
             zIndex: 4,
           }}
         />

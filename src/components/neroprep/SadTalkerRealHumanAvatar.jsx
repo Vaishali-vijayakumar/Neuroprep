@@ -11,97 +11,97 @@ export const SADTALKER_TRACK_PERSONAS = {
     name: 'Maya',
     role: 'HR Talent Lead',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   tech: {
     name: 'Alex',
     role: 'Technical Specialist',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   dsa: {
     name: 'Aria',
     role: 'DSA Evaluator',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   coding: {
     name: 'Aria',
     role: 'Live Coding Lead',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   system_design: {
     name: 'Daniel',
     role: 'System Architect',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   lld: {
     name: 'Daniel',
     role: 'LLD Specialist',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   behavioral: {
     name: 'Maya',
     role: 'Behavioral Evaluator',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   managerial: {
     name: 'Sarah',
     role: 'Engineering Manager',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   project: {
     name: 'Alex',
     role: 'Project Viva Examiner',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   resume: {
     name: 'Sarah',
     role: 'Resume Examiner',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   stress: {
     name: 'Victor',
     role: 'Stress Interviewer',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   ai_ml: {
     name: 'Nova',
     role: 'AI / ML Specialist',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   cybersecurity: {
     name: 'Cipher',
     role: 'Security Architect',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   cloud: {
     name: 'Marcus',
     role: 'Cloud Architect',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   devops: {
     name: 'Soren',
     role: 'DevOps Engineer',
     body: 'M',
-    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   },
   default: {
     name: 'Morgan',
     role: 'AI Interviewer',
     body: 'F',
-    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&q=90'
+    posterUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&h=800&crop=faces,top&q=90'
   }
 };
 
@@ -180,33 +180,35 @@ export default function SadTalkerRealHumanAvatar({
 
         if (speaking) {
           // Expressive conversational head movement while asking question
-          tx = Math.sin(t * 1.6) * (cw * 0.008);
-          ty = Math.sin(t * 2.8) * (ch * 0.010);
-          rot = Math.sin(t * 1.2) * 0.022;
-          scale = 1.02 + Math.sin(t * 2.0) * 0.01;
+          tx = Math.sin(t * 1.5) * (cw * 0.007);
+          ty = Math.sin(t * 2.7) * (ch * 0.009);
+          rot = Math.sin(t * 1.1) * 0.02;
+          scale = 1.025 + Math.sin(t * 1.9) * 0.008;
         } else if (listening) {
-          // Clear attentive head nods every ~2.6s reacting to interviewee speaking
-          const nodCycle = (t % 2.6) / 2.6;
-          const nodPulse = nodCycle < 0.34 ? Math.sin((nodCycle / 0.34) * Math.PI) : 0;
-          tx = Math.sin(t * 0.85) * (cw * 0.006);
-          ty = nodPulse * (ch * 0.024) + Math.sin(t * 1.3) * (ch * 0.005);
-          rot = Math.sin(t * 0.9) * 0.02 + (empathy ? 0.022 : 0);
-          scale = 1.015 + nodPulse * 0.012 + Math.sin(t * 1.2) * 0.006;
+          // Realistic attentive double-nod reaction every ~3.4s while interviewee speaks
+          const cycle = (t % 3.4) / 3.4;
+          const nod1 = cycle < 0.16 ? Math.sin((cycle / 0.16) * Math.PI) : 0;
+          const nod2 = (cycle >= 0.18 && cycle < 0.32) ? Math.sin(((cycle - 0.18) / 0.14) * Math.PI) * 0.75 : 0;
+          const nodPulse = nod1 + nod2;
+          tx = Math.sin(t * 0.75) * (cw * 0.005);
+          ty = nodPulse * (ch * 0.022) + Math.sin(t * 1.2) * (ch * 0.004);
+          rot = Math.sin(t * 0.85) * 0.016 + (empathy ? 0.02 : 0);
+          scale = 1.02 + nodPulse * 0.01 + Math.sin(t * 1.1) * 0.005;
         } else if (thinking) {
           // Thoughtful slight head tilt while analyzing
-          tx = Math.sin(t * 0.7) * (cw * 0.006);
-          ty = Math.sin(t * 1.1) * (ch * 0.006);
-          rot = 0.028 + Math.sin(t * 0.8) * 0.01;
+          tx = Math.sin(t * 0.65) * (cw * 0.005);
+          ty = Math.sin(t * 1.0) * (ch * 0.005);
+          rot = 0.026 + Math.sin(t * 0.75) * 0.009;
           scale = 1.02;
         } else {
           // Gentle breathing
-          ty = Math.sin(t * 1.4) * (ch * 0.005);
-          scale = 1.01 + Math.sin(t * 1.4) * 0.006;
+          ty = Math.sin(t * 1.3) * (ch * 0.004);
+          scale = 1.015 + Math.sin(t * 1.3) * 0.005;
         }
 
-        // Natural eye-blink cycle every ~3.0s (180ms blink)
-        const blinkPhase = t % 3.0;
-        const blink = blinkPhase < 0.18 ? Math.sin((blinkPhase / 0.18) * Math.PI) : 0;
+        // Natural eye-blink cycle every ~3.2s (150ms soft blink)
+        const blinkPhase = t % 3.2;
+        const blink = blinkPhase < 0.15 ? Math.sin((blinkPhase / 0.15) * Math.PI) : 0;
 
         // Speech jaw articulation (multi-harmonic syllable cadence)
         const jawOpen = speaking
@@ -220,7 +222,7 @@ export default function SadTalkerRealHumanAvatar({
         ctx.scale(scale, scale);
         ctx.translate(-cw / 2, -ch / 2);
 
-        // Draw full face & shoulders cleanly (zero cropping)
+        // Draw full face & shoulders cleanly
         ctx.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, dx, dy, dw, dh);
 
         // Subtle jaw/chin drop when speaking so mouth visibly articulates
@@ -232,9 +234,8 @@ export default function SadTalkerRealHumanAvatar({
           const dLowerY = dy + dh * splitY;
           const dLowerH = dh * (1 - splitY);
 
-          // Soft lip-line shadow for natural mouth opening
-          const grad = ctx.createRadialGradient(dx + dw * 0.5, dLowerY, 1, dx + dw * 0.5, dLowerY, dw * 0.06);
-          grad.addColorStop(0, `rgba(45, 22, 20, ${0.32 * jawOpen})`);
+          const grad = ctx.createRadialGradient(dx + dw * 0.5, dLowerY, 1, dx + dw * 0.5, dLowerY, dw * 0.055);
+          grad.addColorStop(0, `rgba(45, 22, 20, ${0.30 * jawOpen})`);
           grad.addColorStop(1, 'rgba(45, 22, 20, 0)');
           ctx.fillStyle = grad;
           ctx.fillRect(dx + dw * 0.4, dLowerY - dh * 0.02, dw * 0.2, dh * 0.05);
@@ -242,13 +243,27 @@ export default function SadTalkerRealHumanAvatar({
           ctx.drawImage(img, 0, sLowerY, img.naturalWidth, sLowerH, dx, dLowerY + dropPx, dw, dLowerH);
         }
 
-        // Subtle eyelid blink compression across upper-eye band
+        // Soft feathered eyelid blink (two gentle radial gradients over eye region, no hard box)
         if (blink > 0.08) {
-          const eyeY = dy + dh * 0.41;
-          const eyeH = dh * 0.055;
-          ctx.fillStyle = `rgba(38, 28, 24, ${0.18 * blink})`;
-          ctx.fillRect(dx + dw * 0.34, eyeY, dw * 0.32, eyeH * blink);
+          const eyeY = dy + dh * 0.39;
+          const eyeRx = dw * 0.045;
+          for (const ex of [dx + dw * 0.43, dx + dw * 0.57]) {
+            const bGrad = ctx.createRadialGradient(ex, eyeY, 1, ex, eyeY, eyeRx);
+            bGrad.addColorStop(0, `rgba(180, 140, 120, ${0.35 * blink})`);
+            bGrad.addColorStop(1, 'rgba(180, 140, 120, 0)');
+            ctx.fillStyle = bGrad;
+            ctx.beginPath();
+            ctx.arc(ex, eyeY, eyeRx, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
+
+        // Subtle studio webcam vignette for natural depth
+        const vig = ctx.createRadialGradient(cw * 0.5, ch * 0.45, Math.min(cw, ch) * 0.32, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.72);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(20, 22, 20, 0.16)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, cw, ch);
 
         ctx.restore();
       }

@@ -91,29 +91,43 @@ export class VoiceEngine {
   }
 
   _pickBestFemaleVoice() {
+    return this._pickBestVoice('F');
+  }
+
+  _pickBestVoice(gender = 'F') {
     if (!this.synthesis) return null;
     const voices = this.synthesis.getVoices();
     if (!voices.length) return null;
 
+    const wantMale = String(gender || 'F').toUpperCase() === 'M';
     const FEMALE_NAMES = [
       'female', 'natural', 'neural', 'priya', 'aditi', 'heera',
       'raveena', 'kalpana', 'veena', 'neerja', 'sunita',
-      'zira', 'hazel', 'susan', 'karen', 'moira', 'samantha', 'victoria', 'serena'
+      'zira', 'hazel', 'susan', 'karen', 'moira', 'samantha', 'victoria', 'serena', 'jenny', 'aria'
+    ];
+    const MALE_NAMES = [
+      'male', 'andrew', 'david', 'mark', 'george', 'daniel', 'ryan', 'guy',
+      'alex', 'thomas', 'oliver', 'arthur', 'rishi', 'prabhat', 'christopher', 'eric'
     ];
 
-    const isFemale = (v) => FEMALE_NAMES.some(n => v.name.toLowerCase().includes(n));
+    const matchesGender = (v) => {
+      const lower = v.name.toLowerCase();
+      return wantMale
+        ? MALE_NAMES.some(n => lower.includes(n))
+        : FEMALE_NAMES.some(n => lower.includes(n));
+    };
 
-    const inFemale = voices.find(v => (v.lang === 'en-IN' || v.lang === 'en_IN') && isFemale(v));
-    if (inFemale) return inFemale;
+    const inVoice = voices.find(v => (v.lang === 'en-IN' || v.lang === 'en_IN') && matchesGender(v));
+    if (inVoice) return inVoice;
 
-    const gbFemale = voices.find(v => (v.lang === 'en-GB' || v.lang === 'en_GB') && isFemale(v));
-    if (gbFemale) return gbFemale;
+    const gbVoice = voices.find(v => (v.lang === 'en-GB' || v.lang === 'en_GB') && matchesGender(v));
+    if (gbVoice) return gbVoice;
 
-    const usFemale = voices.find(v => (v.lang === 'en-US' || v.lang === 'en_US') && isFemale(v));
-    if (usFemale) return usFemale;
+    const usVoice = voices.find(v => (v.lang === 'en-US' || v.lang === 'en_US') && matchesGender(v));
+    if (usVoice) return usVoice;
 
-    const enFemale = voices.find(v => v.lang?.startsWith('en') && isFemale(v));
-    if (enFemale) return enFemale;
+    const enVoice = voices.find(v => v.lang?.startsWith('en') && matchesGender(v));
+    if (enVoice) return enVoice;
 
     return voices.find(v => v.lang?.startsWith('en')) || voices[0];
   }
@@ -486,7 +500,7 @@ export class VoiceEngine {
     } catch (_) {}
   }
 
-  async speak(text, { rate = 1.0, pitch = 1.0, onSentenceChange } = {}) {
+  async speak(text, { rate = 1.0, pitch = 1.0, gender = 'F', onSentenceChange, onSpeechActivity } = {}) {
     if (!this.synthesis || !text || this._destroyed) return Promise.resolve();
 
     // Increment speechId to unconditionally cancel any previous in-flight speakChain
@@ -531,7 +545,7 @@ export class VoiceEngine {
         return;
       }
 
-      const voice = this._selectedVoice || this._pickBestFemaleVoice();
+      const voice = this._pickBestVoice(gender) || this._selectedVoice || this._pickBestFemaleVoice();
 
       clearInterval(this._ttsKeepalive);
       this._ttsKeepalive = setInterval(() => {
@@ -546,6 +560,21 @@ export class VoiceEngine {
       this.isSpeaking = true;
       this.onStateChange({ type: 'speaking', value: true });
 
+      const emitActivity = (payload) => {
+        if (onSpeechActivity && currentSpeechId === this._speechId && !this._destroyed) {
+          try { onSpeechActivity(payload); } catch (_) {}
+        }
+      };
+
+      const computeWordOpenness = (word) => {
+        const w = (word || '').toLowerCase();
+        if (!w) return 0.45;
+        if (/[ao]/.test(w)) return 0.85;
+        if (/[eu]/.test(w)) return 0.62;
+        if (/[iy]/.test(w)) return 0.48;
+        return 0.35;
+      };
+
       const speakChain = (index = 0) => {
         // Abort if destroyed, if a new speech was triggered, or if reached end of sentences
         if (this._destroyed || currentSpeechId !== this._speechId || index >= sentences.length) {
@@ -553,6 +582,7 @@ export class VoiceEngine {
           if (currentSpeechId === this._speechId) {
             this.isSpeaking = false;
             this.onStateChange({ type: 'speaking', value: false });
+            emitActivity({ active: false, openness: 0, word: '' });
             if (onSentenceChange) onSentenceChange(-1, '');
           }
           resolve();
@@ -575,15 +605,85 @@ export class VoiceEngine {
         }
 
         let finished = false;
+        let boundaryFired = false;
+        let fallbackWordTimer = null;
+        let syllablePulseTimer = null;
+
+        const clearTimers = () => {
+          clearTimeout(sentenceTimeout);
+          clearInterval(fallbackWordTimer);
+          clearTimeout(syllablePulseTimer);
+        };
+
         const advance = () => {
           if (finished || currentSpeechId !== this._speechId) return;
           finished = true;
-          clearTimeout(sentenceTimeout);
+          clearTimers();
+          emitActivity({ active: true, openness: 0.05, word: '' });
           speakChain(index + 1);
         };
 
         // Generous safety timeout per sentence (at least 15s) so speech is never cut off
         const sentenceTimeout = setTimeout(advance, Math.max(15000, sentenceText.length * 200));
+
+        utterance.onstart = () => {
+          if (finished || currentSpeechId !== this._speechId) return;
+          const words = sentenceText.split(/\s+/).filter(Boolean);
+          let wIdx = 0;
+          const avgWordMs = Math.max(160, Math.round(290 / utterance.rate));
+
+          // Fallback cadence only if browser voice does not emit onboundary events
+          fallbackWordTimer = setInterval(() => {
+            if (boundaryFired || finished || currentSpeechId !== this._speechId) {
+              clearInterval(fallbackWordTimer);
+              return;
+            }
+            const w = words[wIdx % Math.max(1, words.length)] || '';
+            wIdx++;
+            emitActivity({
+              active: true,
+              openness: computeWordOpenness(w),
+              word: w,
+              pulseId: Date.now() + wIdx,
+            });
+          }, avgWordMs);
+        };
+
+        utterance.onboundary = (e) => {
+          if (finished || currentSpeechId !== this._speechId) return;
+          if (e.name && e.name !== 'word') return;
+          boundaryFired = true;
+          clearInterval(fallbackWordTimer);
+          clearTimeout(syllablePulseTimer);
+
+          const tail = sentenceText.slice(e.charIndex || 0);
+          const match = tail.match(/^[\w'-]+/);
+          const word = match ? match[0] : tail.slice(0, e.charLength || 5);
+          const openness = computeWordOpenness(word);
+
+          emitActivity({
+            active: true,
+            openness,
+            word,
+            pulseId: Date.now() + (e.charIndex || 0),
+          });
+
+          // Multi-syllable words get a natural mid-word dip/re-open pulse
+          const vowelGroups = (word.match(/[aeiouy]+/gi) || []).length;
+          if (vowelGroups > 1) {
+            const halfMs = Math.max(95, Math.round(145 / utterance.rate));
+            syllablePulseTimer = setTimeout(() => {
+              if (!finished && currentSpeechId === this._speechId) {
+                emitActivity({
+                  active: true,
+                  openness: Math.min(0.95, openness * 0.85),
+                  word,
+                  pulseId: Date.now() + 1,
+                });
+              }
+            }, halfMs);
+          }
+        };
 
         utterance.onend = () => {
           advance();
@@ -593,7 +693,8 @@ export class VoiceEngine {
           // If cancelled or interrupted, do NOT advance — speech was purposefully stopped or replaced
           if (e.error === 'interrupted' || e.error === 'canceled') {
             finished = true;
-            clearTimeout(sentenceTimeout);
+            clearTimers();
+            emitActivity({ active: false, openness: 0, word: '' });
             resolve();
             return;
           }

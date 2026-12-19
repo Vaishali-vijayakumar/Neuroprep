@@ -11,7 +11,7 @@ import { VocalIntelligenceEngine } from './engines/VocalIntelligenceEngine';
 import { AIQuestionEngine } from './engines/AIQuestionEngine';
 import { useInterviewSocket, startInterviewSession } from './useInterviewSocket';
 import { HeyGenAvatarService } from './engines/HeyGenAvatarService';
-import SadTalkerRealHumanAvatar from './SadTalkerRealHumanAvatar';
+import SadTalkerRealHumanAvatar, { SADTALKER_TRACK_PERSONAS } from './SadTalkerRealHumanAvatar';
 
 // ── Monochrome design tokens ──────────────────────────────────────────────────
 const BLACK = '#111111';
@@ -114,8 +114,10 @@ export default function InterviewRoom() {
     }
   });
  const [questionNum, setQuestionNum] = useState(1);
- const [playbackSpeed, setPlaybackSpeed] = useState(1.0); // 0.85 | 1.0 | 1.15
- const [activeSentenceIdx, setActiveSentenceIdx] = useState(-1);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1.0); // 0.85 | 1.0 | 1.15
+  const [activeSentenceIdx, setActiveSentenceIdx] = useState(-1);
+  const [activeAvatarVideoUrl, setActiveAvatarVideoUrl] = useState(null);
+  const [speechEnvelope, setSpeechEnvelope] = useState({ active: false, openness: 0, word: '' });
  const streamRef = useRef(null);
  const [faceTelemetry, setFaceTelemetry] = useState({
    faceDetected: true,
@@ -389,6 +391,10 @@ export default function InterviewRoom() {
   }, []);
 
   const speakingQRef = useRef('');
+  const speechSeqRef = useRef(0);
+  const safetyTimerRef = useRef(null);
+  const onFinishSpeakingRef = useRef(null);
+  const activeAvatarTextRef = useRef('');
 
   // Hardware-level acoustic isolation & software mic management
   const toggleMicHardware = useCallback((enabled) => {
@@ -397,6 +403,10 @@ export default function InterviewRoom() {
 
   // Force start listening immediately (bypasses TTS audio playback / Natural Barge-In)
   const forceStartListening = useCallback(() => {
+    speechSeqRef.current += 1;
+    clearTimeout(safetyTimerRef.current);
+    setActiveAvatarVideoUrl(null);
+    setSpeechEnvelope({ active: false, openness: 0, word: '' });
     try {
       if (isHeyGenStreaming && heyGenServiceRef.current) {
         heyGenServiceRef.current.interrupt();
@@ -433,11 +443,20 @@ export default function InterviewRoom() {
   const pendingSpeechRef = useRef(null);
   const speakQuestionRef = useRef(null);
 
-  // Helper to safely speak question via TTS with chunked teleprompter & speed support
+  // Helper to safely speak question with lip-synced avatar video (or synchronized TTS fallback)
   const speakQuestion = useCallback((text) => {
     if (!text) return;
-    
+
+    const seq = ++speechSeqRef.current;
+    clearTimeout(safetyTimerRef.current);
+    setActiveAvatarVideoUrl(null);
+    setSpeechEnvelope({ active: false, openness: 0, word: '' });
     speakingQRef.current = text;
+    activeAvatarTextRef.current = text;
+
+    try {
+      voiceRef.current?.stopSpeaking?.();
+    } catch (_) {}
 
     setAiStatus('speaking');
     setThinkingTime(false);
@@ -460,7 +479,9 @@ export default function InterviewRoom() {
     // Generous emergency recovery timeout (35s max) so speech is never prematurely cut off
     const wordCount = text.split(/\s+/).filter(Boolean).length;
     const safetyTimeoutMs = Math.max(30000, wordCount * 1400);
-    const safetyTimer = setTimeout(() => {
+    safetyTimerRef.current = setTimeout(() => {
+      if (speechSeqRef.current !== seq) return;
+      setActiveAvatarVideoUrl(null);
       setAiStatus((prev) => {
         if (prev === 'speaking') {
           setActiveSentenceIdx(-1);
@@ -474,54 +495,98 @@ export default function InterviewRoom() {
     }, safetyTimeoutMs);
 
     const onFinishSpeaking = () => {
-      clearTimeout(safetyTimer);
+      if (speechSeqRef.current !== seq) return;
+      clearTimeout(safetyTimerRef.current);
+      setActiveAvatarVideoUrl(null);
+      setSpeechEnvelope({ active: false, openness: 0, word: '' });
       setActiveSentenceIdx(-1);
       setAiStatus('listening');
       setResponseTimer(0);
       toggleMicHardware(true);
       setTimeout(() => {
+        if (speechSeqRef.current !== seq) return;
         try { voiceRef.current?.startListening(); } catch (_) {}
       }, 100);
+    };
+    onFinishSpeakingRef.current = onFinishSpeaking;
+
+    const sadPersona = SADTALKER_TRACK_PERSONAS[trackId] || SADTALKER_TRACK_PERSONAS.default;
+
+    const startBrowserVoiceFallback = () => {
+      if (speechSeqRef.current !== seq) return;
+      if (voiceRef.current?.speak) {
+        voiceRef.current.speak(text, {
+          rate: playbackSpeed,
+          gender: sadPersona.body,
+          onSentenceChange: (idx) => {
+            if (speechSeqRef.current === seq) setActiveSentenceIdx(idx);
+          },
+          onSpeechActivity: (env) => {
+            if (speechSeqRef.current === seq) setSpeechEnvelope(env);
+          }
+        })
+          .then(onFinishSpeaking)
+          .catch(onFinishSpeaking);
+      } else {
+        // VoiceEngine is still mounting — save and speak when initialized
+        pendingSpeechRef.current = text;
+        // Safety advance only if engine fails to mount within 3.5s
+        setTimeout(() => {
+          if (speechSeqRef.current === seq && pendingSpeechRef.current === text && !voiceRef.current?.speak) {
+            onFinishSpeaking();
+          }
+        }, 3500);
+      }
     };
 
     if (isHeyGenStreaming && heyGenServiceRef.current) {
       heyGenServiceRef.current.speak(text).then((ok) => {
-        if (!ok && voiceRef.current?.speak) {
-          voiceRef.current.speak(text, {
-            rate: playbackSpeed,
-            onSentenceChange: (idx) => setActiveSentenceIdx(idx)
-          }).then(onFinishSpeaking).catch(onFinishSpeaking);
+        if (speechSeqRef.current !== seq) return;
+        if (!ok) {
+          startBrowserVoiceFallback();
         } else {
           onFinishSpeaking();
         }
       }).catch(() => {
-        if (voiceRef.current?.speak) {
-          voiceRef.current.speak(text, {
-            rate: playbackSpeed,
-            onSentenceChange: (idx) => setActiveSentenceIdx(idx)
-          }).then(onFinishSpeaking).catch(onFinishSpeaking);
-        } else {
-          onFinishSpeaking();
-        }
+        if (speechSeqRef.current === seq) startBrowserVoiceFallback();
       });
-    } else if (voiceRef.current?.speak) {
-      voiceRef.current.speak(text, {
-        rate: playbackSpeed,
-        onSentenceChange: (idx) => setActiveSentenceIdx(idx)
-      })
-        .then(onFinishSpeaking)
-        .catch(onFinishSpeaking);
-    } else {
-      // VoiceEngine is still mounting — save and speak when initialized
-      pendingSpeechRef.current = text;
-      // Safety advance only if engine fails to mount within 3.5s
-      setTimeout(() => {
-        if (pendingSpeechRef.current === text && !voiceRef.current?.speak) {
-          onFinishSpeaking();
-        }
-      }, 3500);
+      return;
     }
-  }, [playbackSpeed, isHeyGenStreaming, toggleMicHardware]);
+
+    // Try lip-synced avatar video first (uses embedded Edge-TTS audio for 100% lip-sync).
+    // If cached/fast (<1.5s), play the video unmuted; otherwise start browser TTS immediately
+    // while allowing the backend to finish caching the clip for replay.
+    const apiBase = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || 'http://localhost:8000';
+    let settled = false;
+
+    const avatarPromise = fetch(`${apiBase}/api/avatar/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: text.trim().slice(0, 450),
+        persona_image_url: sadPersona.posterUrl,
+        voice_gender: sadPersona.body,
+        track_id: trackId,
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => (data?.success && data?.video_url
+        ? (data.video_url.startsWith('http') ? data.video_url : `${apiBase}${data.video_url}`)
+        : null))
+      .catch(() => null);
+
+    const fastTimeout = new Promise((resolve) => setTimeout(() => resolve('__TIMEOUT__'), 1500));
+
+    Promise.race([avatarPromise, fastTimeout]).then((result) => {
+      if (settled || speechSeqRef.current !== seq) return;
+      settled = true;
+      if (result && result !== '__TIMEOUT__') {
+        setActiveAvatarVideoUrl(result);
+      } else {
+        startBrowserVoiceFallback();
+      }
+    });
+  }, [playbackSpeed, isHeyGenStreaming, toggleMicHardware, trackId]);
   speakQuestionRef.current = speakQuestion;
 
   // Render question cleanly without yellow sentence highlighting while speaking
@@ -1301,6 +1366,31 @@ return (
             isEmpathyActive={isEmpathyNudgeActive}
             spokenText={speakingQRef.current || currentQ}
             trackId={trackId}
+            videoUrlOverride={activeAvatarVideoUrl}
+            disableAutoFetch={true}
+            playbackSpeed={playbackSpeed}
+            speechEnvelope={speechEnvelope}
+            onVideoSpeechEnd={() => {
+              setActiveAvatarVideoUrl(null);
+              onFinishSpeakingRef.current?.();
+            }}
+            onVideoSpeechError={() => {
+              setActiveAvatarVideoUrl(null);
+              const fallbackText = activeAvatarTextRef.current || currentQ;
+              const sadPersona = SADTALKER_TRACK_PERSONAS[trackId] || SADTALKER_TRACK_PERSONAS.default;
+              if (fallbackText && voiceRef.current?.speak) {
+                voiceRef.current.speak(fallbackText, {
+                  rate: playbackSpeed,
+                  gender: sadPersona.body,
+                  onSentenceChange: (idx) => setActiveSentenceIdx(idx),
+                  onSpeechActivity: (env) => setSpeechEnvelope(env)
+                })
+                  .then(() => onFinishSpeakingRef.current?.())
+                  .catch(() => onFinishSpeakingRef.current?.());
+              } else {
+                onFinishSpeakingRef.current?.();
+              }
+            }}
             width="100%"
             height="100%"
           />

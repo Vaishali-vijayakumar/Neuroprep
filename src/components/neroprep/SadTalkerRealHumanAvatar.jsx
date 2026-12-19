@@ -178,19 +178,33 @@ export default function SadTalkerRealHumanAvatar({
       <style>{`
         @keyframes avatarVoiceBar {
           0%, 100% { height: 4px; }
-          50% { height: 12px; }
+          50% { height: 14px; }
         }
-        @keyframes humanIdleBreath {
-          0%, 100% { transform: scale(1.03) translateY(0px); }
-          50% { transform: scale(1.045) translateY(-1.5px); }
+        @keyframes humanIdleMotion {
+          0%, 100% { transform: scale(1.06) translate(0px, 0px) rotate(0deg); }
+          25% { transform: scale(1.072) translate(1.5px, -2px) rotate(0.25deg); }
+          50% { transform: scale(1.065) translate(0px, -3px) rotate(0deg); }
+          75% { transform: scale(1.072) translate(-1.5px, -1.5px) rotate(-0.25deg); }
         }
-        @keyframes humanSpeakPulse {
-          0%, 100% { transform: scale(1.04) translateY(0px); }
-          50% { transform: scale(1.058) translateY(-2px); }
+        @keyframes humanSpeakMotion {
+          0%, 100% { transform: scale(1.07) translate(0px, 0px) rotate(0deg); }
+          20% { transform: scale(1.085) translate(1px, -2.5px) rotate(0.35deg); }
+          45% { transform: scale(1.078) translate(-1px, -1px) rotate(-0.25deg); }
+          70% { transform: scale(1.088) translate(0.5px, -3px) rotate(0.3deg); }
+        }
+        @keyframes humanBlinkOverlay {
+          0%, 92%, 100% { opacity: 0; }
+          95% { opacity: 0.22; }
+        }
+        @keyframes humanSpeakJawOverlay {
+          0%, 100% { transform: scaleY(1); opacity: 0.06; }
+          30% { transform: scaleY(1.08); opacity: 0.16; }
+          60% { transform: scaleY(0.98); opacity: 0.08; }
+          85% { transform: scaleY(1.06); opacity: 0.14; }
         }
       `}</style>
 
-      {/* Realistic Human Portrait Base Layer (always real photography, never cartoon) */}
+      {/* Realistic Human Portrait Base Layer with Lifelike Head Sway, Nod & Breathing */}
       <img
         src={persona.posterUrl}
         alt={persona.name}
@@ -200,14 +214,44 @@ export default function SadTalkerRealHumanAvatar({
           width: '100%',
           height: '100%',
           objectFit: 'cover',
-          objectPosition: 'center 18%',
-          animation: isSpeaking ? 'humanSpeakPulse 2.4s ease-in-out infinite' : 'humanIdleBreath 4.5s ease-in-out infinite',
-          filter: isEmpathyActive ? 'contrast(1.06) saturate(1.1)' : 'contrast(1.03) saturate(1.02)',
+          objectPosition: 'center 35%',
+          animation: isSpeaking ? 'humanSpeakMotion 2.6s ease-in-out infinite' : 'humanIdleMotion 5.5s ease-in-out infinite',
+          filter: isEmpathyActive ? 'contrast(1.06) saturate(1.08)' : 'contrast(1.03) saturate(1.02)',
+          willChange: 'transform',
           zIndex: 1,
         }}
       />
 
-      {/* Photorealistic Hugging Face EchoMimic Talking-Head Video Layer */}
+      {/* Subtle Natural Eye-Blink & Speech-Cadence Micro-Shading Layer */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'radial-gradient(circle at 50% 44%, rgba(25, 22, 20, 0.25) 0%, transparent 28%)',
+          animation: 'humanBlinkOverlay 4.2s ease-in-out infinite',
+          pointerEvents: 'none',
+          zIndex: 2,
+        }}
+      />
+
+      {isSpeaking && (
+        <div
+          style={{
+            position: 'absolute',
+            left: '35%',
+            right: '35%',
+            top: '50%',
+            bottom: '22%',
+            borderRadius: '50%',
+            background: 'radial-gradient(ellipse at center, rgba(255,255,255,0.18) 0%, transparent 70%)',
+            animation: 'humanSpeakJawOverlay 0.42s ease-in-out infinite',
+            pointerEvents: 'none',
+            zIndex: 3,
+          }}
+        />
+      )}
+
+      {/* Photorealistic Hugging Face EchoMimic Talking-Head Video Layer (when ZeroGPU quota allows) */}
       {realVideoUrl && isSpeaking && (
         <video
           src={realVideoUrl}
@@ -222,7 +266,7 @@ export default function SadTalkerRealHumanAvatar({
             width: '100%',
             height: '100%',
             objectFit: 'cover',
-            objectPosition: 'center 18%',
+            objectPosition: 'center 35%',
             zIndex: 4,
           }}
         />

@@ -183,10 +183,10 @@ async def generate_avatar_video(req: AvatarSpeakRequest):
                 result = g_client.predict(
                     uploaded_img=handle_file(tmp_img),
                     uploaded_audio=handle_file(tmp_audio),
-                    width=512,
-                    height=512,
-                    steps=20,
-                    fps=24,
+                    width=384,
+                    height=384,
+                    steps=10,
+                    fps=20,
                     device="cuda",
                     api_name="/generate_video",
                 )

@@ -179,33 +179,33 @@ export default function SadTalkerRealHumanAvatar({
 
         if (speaking) {
           // Expressive conversational head movement while asking question
-          tx = Math.sin(t * 1.4) * (cw * 0.004);
-          ty = Math.sin(t * 2.6) * (ch * 0.006);
-          rot = Math.sin(t * 1.1) * 0.012;
-          scale = 1.055 + Math.sin(t * 1.8) * 0.008;
+          tx = Math.sin(t * 1.6) * (cw * 0.008);
+          ty = Math.sin(t * 2.8) * (ch * 0.012);
+          rot = Math.sin(t * 1.2) * 0.024;
+          scale = 1.07 + Math.sin(t * 2.0) * 0.012;
         } else if (listening) {
-          // Attentive head nods every ~3.2s reacting to interviewee speaking
-          const nodCycle = (t % 3.2) / 3.2;
-          const nodPulse = nodCycle < 0.28 ? Math.sin((nodCycle / 0.28) * Math.PI) : 0;
-          tx = Math.sin(t * 0.65) * (cw * 0.003);
-          ty = nodPulse * (ch * 0.016) + Math.sin(t * 1.1) * (ch * 0.003);
-          rot = Math.sin(t * 0.7) * 0.008 + (empathy ? 0.015 : 0);
-          scale = 1.045 + Math.sin(t * 1.1) * 0.005;
+          // Clear attentive head nods every ~2.6s reacting to interviewee speaking
+          const nodCycle = (t % 2.6) / 2.6;
+          const nodPulse = nodCycle < 0.34 ? Math.sin((nodCycle / 0.34) * Math.PI) : 0;
+          tx = Math.sin(t * 0.85) * (cw * 0.006);
+          ty = nodPulse * (ch * 0.028) + Math.sin(t * 1.3) * (ch * 0.006);
+          rot = Math.sin(t * 0.9) * 0.022 + (empathy ? 0.025 : 0);
+          scale = 1.06 + nodPulse * 0.015 + Math.sin(t * 1.2) * 0.008;
         } else if (thinking) {
           // Thoughtful slight head tilt while analyzing
-          tx = Math.sin(t * 0.5) * (cw * 0.003);
-          ty = Math.sin(t * 0.9) * (ch * 0.004);
-          rot = 0.018 + Math.sin(t * 0.6) * 0.005;
-          scale = 1.045;
+          tx = Math.sin(t * 0.7) * (cw * 0.006);
+          ty = Math.sin(t * 1.1) * (ch * 0.007);
+          rot = 0.032 + Math.sin(t * 0.8) * 0.012;
+          scale = 1.065;
         } else {
           // Gentle breathing
-          ty = Math.sin(t * 1.2) * (ch * 0.003);
-          scale = 1.04 + Math.sin(t * 1.2) * 0.004;
+          ty = Math.sin(t * 1.4) * (ch * 0.006);
+          scale = 1.055 + Math.sin(t * 1.4) * 0.008;
         }
 
-        // Natural eye-blink cycle every ~3.8s (160ms blink)
-        const blinkPhase = t % 3.8;
-        const blink = blinkPhase < 0.16 ? Math.sin((blinkPhase / 0.16) * Math.PI) : 0;
+        // Natural eye-blink cycle every ~3.0s (180ms blink)
+        const blinkPhase = t % 3.0;
+        const blink = blinkPhase < 0.18 ? Math.sin((blinkPhase / 0.18) * Math.PI) : 0;
 
         // Speech jaw articulation (multi-harmonic syllable cadence)
         const jawOpen = speaking

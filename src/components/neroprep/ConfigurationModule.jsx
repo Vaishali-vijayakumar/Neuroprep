@@ -781,7 +781,7 @@ export default function ConfigurationModule() {
       </div>
 
       {/* ── Body ── */}
-      <div style={{ flex: 1, overflow: 'hidden', display: 'grid', gridTemplateColumns: '1fr 330px' }}>
+      <div style={{ flex: 1, overflow: 'hidden', display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(400px, 0.85fr)' }}>
 
         {/* ── LEFT: Dynamic form ── */}
         <div style={{ padding: '24px 30px', overflowY: 'auto', borderRight: '1px solid var(--border-color)' }}>
@@ -868,7 +868,7 @@ export default function ConfigurationModule() {
         </div>
 
         {/* ── RIGHT: Settings panel ── */}
-        <div style={{ padding: '20px 18px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px', backgroundColor: 'var(--bg-card)', borderLeft: '1px solid var(--border-color)' }}>
+        <div style={{ padding: '24px 28px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px', backgroundColor: 'var(--bg-card)', borderLeft: '1px solid var(--border-color)' }}>
 
           {/* Mode & Language */}
           <div className="calm-sub-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -921,7 +921,7 @@ export default function ConfigurationModule() {
             ].filter(Boolean).map(({ label, value }) => (
               <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '12.5px', color: 'var(--body-text)' }}>{label}</span>
-                <span style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--main-heading)', maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--main-heading)', maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {value}
                 </span>
               </div>

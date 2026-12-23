@@ -119,7 +119,7 @@ export default function ReadingPronunciationModule({ userEmail, track, onBack, o
         <button type="button" onClick={onBack} className="btn-secondary-spec" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12.5px' }}>
           <ArrowLeft size={14} /> Back to Overview
         </button>
-        <span className="pill-tag">Part 01 • Reading & Pronunciation</span>
+        <span className="pill-tag">Reading & Pronunciation</span>
       </div>
 
       {stage === 'intro' && (

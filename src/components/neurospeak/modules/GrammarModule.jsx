@@ -73,7 +73,7 @@ export default function GrammarModule({ userEmail, track, onBack, onComplete }) 
         <button type="button" onClick={onBack} className="btn-secondary-spec" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12.5px' }}>
           <ArrowLeft size={14} /> Back to NeuroSpeak
         </button>
-        <span className="pill-tag">Module 03 • Grammar & Sentence Formation</span>
+        <span className="pill-tag">Grammar & Sentence Formation</span>
       </div>
 
       {stage === 'intro' && (

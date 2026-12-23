@@ -170,59 +170,7 @@ export default function NeuroSpeakLab({ userProfile = {}, setActiveTab }) {
         </div>
       </div>
 
-      {/* Placement Track Selector + Recent Performance Chart */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-        <div className="saas-card-spec" style={{ padding: '20px' }}>
-          <div style={{ fontSize: '14px', fontWeight: 700, marginBottom: '10px', color: 'var(--main-heading)' }}>
-            Company-Oriented Placement Track
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
-            {PLACEMENT_TRACKS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setSelectedTrack(t.id)}
-                style={{
-                  padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: 700, cursor: 'pointer',
-                  border: `1px solid ${selectedTrack === t.id ? 'var(--btn-sage)' : 'var(--border-color)'}`,
-                  backgroundColor: selectedTrack === t.id ? 'var(--btn-sage)' : '#FCF9F6',
-                  color: selectedTrack === t.id ? '#FFFFFF' : 'var(--main-heading)',
-                }}
-              >
-                {t.name}
-              </button>
-            ))}
-          </div>
-          <div style={{ fontSize: '12.5px', color: 'var(--body-text)', lineHeight: 1.5 }}>
-            <strong>{trackObj.companies}:</strong> {trackObj.focus}
-          </div>
-        </div>
-
-        <div className="saas-card-spec" style={{ padding: '20px' }}>
-          <div style={{ fontSize: '14px', fontWeight: 700, marginBottom: '10px', color: 'var(--main-heading)' }}>
-            Recent Assessment Performance
-          </div>
-          {recentAttempts.length === 0 ? (
-            <div style={{ fontSize: '13px', color: 'var(--text-muted)', padding: '14px 0' }}>
-              Complete any module below to see your live score progression chart.
-            </div>
-          ) : (
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px', height: '90px', paddingTop: '8px' }}>
-              {recentAttempts.map((a, i) => (
-                <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', height: '100%', justifyContent: 'flex-end' }}>
-                  <span style={{ fontSize: '10.5px', fontWeight: 700 }}>{Math.round(a.score)}%</span>
-                  <div style={{ width: '100%', maxWidth: '34px', height: `${Math.max(10, a.score * 0.65)}px`, borderRadius: '6px 6px 0 0', backgroundColor: 'var(--btn-sage)' }} title={a.module_name} />
-                  <span style={{ fontSize: '10px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '54px' }}>
-                    {a.module_name.split(' ')[0]}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 7 Core Practice Areas */}
+      {/* Core Practice Areas */}
       <div>
         <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--main-heading)', marginBottom: '12px' }}>
           Core Placement Communication Practice
@@ -230,19 +178,10 @@ export default function NeuroSpeakLab({ userProfile = {}, setActiveTab }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
           {CORE_MODULES.map((m) => {
             const Icon = m.Icon;
-            const isRecommended = trackObj.recommendedModules.includes(m.id);
             return (
               <div key={m.id} className="saas-card-spec" style={{ padding: '18px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '12px' }}>
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--btn-sage)', backgroundColor: '#EAECE8', padding: '3px 8px', borderRadius: '6px' }}>
-                      PART {m.num}
-                    </span>
-                    {isRecommended && (
-                      <span style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--accent-terracotta)' }}>Recommended</span>
-                    )}
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
                     <Icon size={17} color="var(--btn-sage)" />
                     <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--main-heading)' }}>{m.name}</span>
                   </div>

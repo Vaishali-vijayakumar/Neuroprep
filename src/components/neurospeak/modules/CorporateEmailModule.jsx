@@ -62,7 +62,7 @@ export default function CorporateEmailModule({ userEmail, track, onBack, onCompl
         <button type="button" onClick={onBack} className="btn-secondary-spec" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12.5px' }}>
           <ArrowLeft size={14} /> Back to NeuroSpeak
         </button>
-        <span className="pill-tag">Module 06 • Corporate Email Writing</span>
+        <span className="pill-tag">Corporate Email Writing</span>
       </div>
 
       {stage === 'intro' && (

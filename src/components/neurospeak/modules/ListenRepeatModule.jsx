@@ -108,7 +108,7 @@ export default function ListenRepeatModule({ userEmail, track, onBack, onComplet
         <button type="button" onClick={onBack} className="btn-secondary-spec" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12.5px' }}>
           <ArrowLeft size={14} /> Back to Overview
         </button>
-        <span className="pill-tag">Part 02 • Listen & Repeat</span>
+        <span className="pill-tag">Listen & Repeat</span>
       </div>
 
       {stage === 'intro' && (

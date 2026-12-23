@@ -127,7 +127,7 @@ export default function SpeakingChallengeModule({ mode = 'topic_speaking', userE
   };
 
   const titleMap = {
-    topic_speaking: { tag: 'Part 04 • Topic-Based Speaking', heading: 'Topic-Based Speaking Practice', desc: '15 seconds to prepare followed by 60–120 seconds of structured speaking.' },
+    topic_speaking: { tag: 'Topic-Based Speaking', heading: 'Topic-Based Speaking Practice', desc: '15 seconds to prepare followed by 60–120 seconds of structured speaking.' },
     tech_explain: { tag: 'Focused Exercise • Simple Concept Explanation', heading: 'Explain Technical Subjects Simply', desc: 'Explain core academic concepts in clear, everyday English for HR or non-technical interviewers (60–90 seconds).' },
     impromptu: { tag: 'Quick Thinking • Impromptu Speaking', heading: 'Impromptu Speaking Exercise', desc: '10 seconds to prepare and 60 seconds to speak clearly and persuasively.' },
   }[mode] || { tag: 'Speaking', heading: 'Speaking Practice', desc: '' };

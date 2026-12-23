@@ -107,7 +107,7 @@ export default function HRCommunicationModule({ mode = 'hr_sim', userEmail, trac
         <button type="button" onClick={onBack} className="btn-secondary-spec" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12.5px' }}>
           <ArrowLeft size={14} /> Back to Overview
         </button>
-        <span className="pill-tag">{isRecovery ? 'Focused Practice • Interview Recovery' : 'Part 07 • HR Interview Practice'}</span>
+        <span className="pill-tag">{isRecovery ? 'Focused Practice • Interview Recovery' : 'HR Interview Practice'}</span>
       </div>
 
       {stage === 'intro' && (

@@ -140,7 +140,7 @@ export default function GroupDiscussionModule({ userEmail, track, onBack, onComp
         <button type="button" onClick={onBack} className="btn-secondary-spec" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12.5px' }}>
           <ArrowLeft size={14} /> Back to Overview
         </button>
-        <span className="pill-tag">Part 05 • Group Discussion Practice</span>
+        <span className="pill-tag">Group Discussion Practice</span>
       </div>
 
       {stage === 'intro' && (

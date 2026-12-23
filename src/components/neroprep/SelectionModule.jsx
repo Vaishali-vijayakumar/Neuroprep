@@ -86,17 +86,24 @@ export default function SelectionModule({ setActiveTab }) {
   };
 
   return (
-    <div style={{ backgroundColor: 'var(--bg-page)', minHeight: '100vh', fontFamily: 'var(--font-body)' }}>
+    <div style={{ flex: 1, padding: '36px 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', fontFamily: 'var(--font-main)' }}>
 
-      {/* Page Header */}
-      <div style={{ background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)', borderBottom: '1px solid var(--border-color)', padding: '28px 32px' }}>
-        <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+      {/* 1. Header Banner & Actions (Matches Exam Patterns) */}
+      <section style={{ marginBottom: '28px' }}>
+        <div className="saas-card-spec" style={{
+          padding: '28px 32px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '24px',
+          flexWrap: 'wrap',
+        }}>
           <div>
             <span className="pill-tag" style={{ marginBottom: '10px', display: 'inline-block' }}>Adaptive Mock Interview</span>
-            <h1 style={{ fontSize: '28px', fontWeight: 800, color: 'var(--main-heading)', margin: '0 0 6px 0', letterSpacing: '-0.5px', fontFamily: 'var(--font-heading)' }}>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--main-heading)', margin: 0, letterSpacing: '-0.3px', fontFamily: 'var(--font-heading)' }}>
               Select Your Interview Track
             </h1>
-            <p style={{ color: 'var(--text-muted)', fontSize: '15px', margin: 0, fontFamily: 'var(--font-body)' }}>
+            <p style={{ fontSize: '0.94rem', color: 'var(--body-text)', margin: '6px 0 0 0', lineHeight: 1.55, maxWidth: '840px' }}>
               Choose from 12 industry-grade interview tracks. Each session is powered by adaptive AI.
             </p>
           </div>
@@ -104,14 +111,14 @@ export default function SelectionModule({ setActiveTab }) {
           <button
             onClick={() => setActiveTab && setActiveTab('dashboard')}
             className="btn-back-dashboard"
-            style={{ padding: '9px 18px', fontSize: '0.88rem', fontWeight: 600 }}
+            style={{ padding: '10px 20px', fontSize: '0.88rem', fontWeight: 700 }}
           >
             Back to Dashboard
           </button>
         </div>
-      </div>
+      </section>
 
-      <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px' }}>
+      <div>
 
         {/* Search & Domain Filter Bar */}
         <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '32px' }}>

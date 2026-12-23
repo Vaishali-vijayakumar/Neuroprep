@@ -1004,24 +1004,20 @@ export default function InterviewRoom() {
   }[questionMeta.questionType] || 'Core Question';
 
   return (
-    <div style={{ backgroundColor: 'var(--bg-page)', minHeight: '100vh', fontFamily: 'var(--font-body)' }}>
+    <div style={{ flex: 1, padding: '36px 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', fontFamily: 'var(--font-main)' }}>
 
-      {/* ── 1. PAGE HEADER (Matches SelectionModule / NeuroSpeak / Dashboard) ── */}
-      <div style={{
-        background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)',
-        borderBottom: '1px solid var(--border-color)',
-        padding: '22px 32px',
-      }}>
-        <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+      {/* ── 1. HEADER BANNER & ACTIONS (Matches Exam Patterns) ──────────────── */}
+      <section style={{ marginBottom: '28px' }}>
+        <div className="saas-card-spec" style={{ padding: '28px 32px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '20px' }}>
             <div>
-              <span className="pill-tag" style={{ marginBottom: '8px', display: 'inline-block', textTransform: 'uppercase' }}>
+              <span className="pill-tag" style={{ marginBottom: '10px', display: 'inline-block', textTransform: 'uppercase' }}>
                 {String(trackId).replace(/_/g, ' ')} • Live Voice Interview
               </span>
-              <h1 style={{ fontSize: '26px', fontWeight: 800, color: 'var(--main-heading)', margin: '0 0 4px 0', letterSpacing: '-0.5px', fontFamily: 'var(--font-heading)' }}>
+              <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--main-heading)', margin: 0, letterSpacing: '-0.3px', fontFamily: 'var(--font-heading)' }}>
                 {persona.name} — {persona.title}
               </h1>
-              <p style={{ color: 'var(--text-muted)', fontSize: '14px', margin: 0, fontFamily: 'var(--font-body)' }}>
+              <p style={{ fontSize: '0.94rem', color: 'var(--body-text)', margin: '6px 0 0 0', lineHeight: 1.55, maxWidth: '840px' }}>
                 Stage: <strong style={{ color: 'var(--main-heading)' }}>{currentStageName}</strong> • Speak naturally or type your response at your own pace.
               </p>
             </div>
@@ -1031,7 +1027,7 @@ export default function InterviewRoom() {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '7px 12px',
+                padding: '8px 14px',
                 borderRadius: '8px',
                 backgroundColor: '#FCF9F6',
                 border: `1px solid ${BORDER}`,
@@ -1046,8 +1042,8 @@ export default function InterviewRoom() {
               <button
                 type="button"
                 onClick={handleExit}
-                className="btn-secondary-spec"
-                style={{ padding: '8px 16px', fontSize: '13px', borderRadius: '8px', cursor: 'pointer', fontFamily: 'var(--font-body)' }}
+                className="btn-back-dashboard"
+                style={{ padding: '9px 18px', fontSize: '0.88rem', fontWeight: 700, cursor: 'pointer' }}
               >
                 Exit Interview
               </button>
@@ -1055,7 +1051,7 @@ export default function InterviewRoom() {
                 type="button"
                 onClick={() => setShowEndConfirm(true)}
                 className="btn-primary-spec"
-                style={{ padding: '8px 18px', fontSize: '13px', borderRadius: '8px', cursor: 'pointer', fontFamily: 'var(--font-body)' }}
+                style={{ padding: '9px 20px', fontSize: '0.88rem', fontWeight: 700, cursor: 'pointer' }}
               >
                 End Interview
               </button>
@@ -1063,7 +1059,7 @@ export default function InterviewRoom() {
           </div>
 
           {/* Stage Progress Stepper */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', paddingTop: '4px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', paddingTop: '6px', borderTop: `1px solid ${BORDER}` }}>
             {(stages || []).map((stg, i) => {
               const isDone = i < activeStageIdx;
               const isActive = i === activeStageIdx;
@@ -1101,10 +1097,10 @@ export default function InterviewRoom() {
             })}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* ── 2. MAIN WORKSPACE (Centered 1100px Container) ─────────────────────── */}
-      <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '28px 32px 64px 32px' }}>
+      {/* ── 2. MAIN WORKSPACE ───────────────────────────────────────────────── */}
+      <section style={{ marginBottom: '48px' }}>
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
@@ -1697,7 +1693,7 @@ export default function InterviewRoom() {
           )}
         </div>
       </div>
-      </div>
+      </section>
 
       {/* ── 3. COLLAPSIBLE FLOATING CALM ANCHOR ─────────────────────────────── */}
       <CalmAnchorFloating

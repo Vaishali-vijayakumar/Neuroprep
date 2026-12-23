@@ -124,7 +124,7 @@ const inputStyle = {
   transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
   boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.02)'
 };
-const textareaStyle = { ...inputStyle, resize: 'vertical', minHeight: '90px' };
+const textareaStyle = { ...inputStyle, resize: 'vertical', minHeight: '64px' };
 const selectStyle   = { ...inputStyle, cursor: 'pointer' };
 
 // ── Field label wrapper ───────────────────────────────────────────────────────
@@ -750,15 +750,14 @@ export default function ConfigurationModule() {
 
   return (
     <div style={{
-      display: 'flex', flexDirection: 'column', height: '100vh',
-      backgroundColor: 'var(--bg-page)', fontFamily: 'var(--font-body)', overflow: 'hidden',
+      flex: 1, padding: '20px 32px 32px 32px', maxWidth: '1280px', margin: '0 auto', width: '100%',
+      fontFamily: 'var(--font-body)',
     }}>
 
       {/* ── Header ── */}
-      <div style={{
-        backgroundColor: 'var(--bg-card)', borderBottom: '1px solid var(--border-color)',
-        padding: '12px 28px', display: 'flex', alignItems: 'center', gap: '14px', flexShrink: 0,
-        boxShadow: '0 1px 3px rgba(45, 58, 48, 0.03)'
+      <div className="saas-card-spec" style={{
+        padding: '16px 24px', display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap',
+        marginBottom: '18px',
       }}>
         <button onClick={() => setPipelineState('selection')} className="btn-secondary-spec" style={{
           padding: '6px 14px', fontSize: '13px', borderRadius: '8px'
@@ -769,7 +768,7 @@ export default function ConfigurationModule() {
         <span className="pill-tag" style={{ fontSize: '12px' }}>
           {trackMeta.label}
         </span>
-        <span style={{ fontSize: '17px', fontWeight: 800, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>
+        <span style={{ fontSize: '18px', fontWeight: 800, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>
           Configure Interview Session
         </span>
 
@@ -781,55 +780,52 @@ export default function ConfigurationModule() {
       </div>
 
       {/* ── Body ── */}
-      <div style={{ flex: 1, overflow: 'hidden', display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(400px, 0.85fr)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '18px', alignItems: 'start' }}>
 
         {/* ── LEFT: Dynamic form ── */}
-        <div style={{ padding: '24px 30px', overflowY: 'auto', borderRight: '1px solid var(--border-color)' }}>
+        <div className="saas-card-spec" style={{ padding: '20px 24px' }}>
 
           {activeTab === 'track' ? (
             <>
-              {/* Track header strip */}
-              <div className="calm-sub-card" style={{
-                padding: '16px 20px', marginBottom: '22px', display: 'flex', flexDirection: 'column', gap: '4px'
-              }}>
+              <div style={{ marginBottom: '14px', paddingBottom: '10px', borderBottom: '1px solid var(--border-color)' }}>
                 <p style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>{trackMeta.label}</p>
-                <p style={{ margin: 0, fontSize: '13px', color: 'var(--body-text)', lineHeight: 1.5, fontFamily: 'var(--font-body)' }}>
-                  Configure your preferences below. The AI will curate and calibrate the interview environment accordingly.
+                <p style={{ margin: '2px 0 0 0', fontSize: '12.5px', color: 'var(--body-text)', lineHeight: 1.4, fontFamily: 'var(--font-body)' }}>
+                  Configure your preferences below to tailor the interview questions.
                 </p>
               </div>
               <TrackFields trackId={trackId} config={config} set={set} />
             </>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
 
               {/* Difficulty */}
-              <div className="calm-sub-card" style={{ padding: '18px 20px' }}>
-                <p style={{ fontSize: '12px', fontWeight: 800, color: 'var(--accent-terracotta)', margin: '0 0 10px 0', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'var(--font-body)' }}>
+              <div className="calm-sub-card" style={{ padding: '14px 16px' }}>
+                <p style={{ fontSize: '11.5px', fontWeight: 800, color: 'var(--accent-terracotta)', margin: '0 0 8px 0', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'var(--font-body)' }}>
                   Difficulty Level
                 </p>
                 <PillRow options={DIFFICULTIES} value={config.difficulty || 'Adaptive AI'} onChange={v => set('difficulty', v)} />
               </div>
 
               {/* Personality */}
-              <div className="calm-sub-card" style={{ padding: '18px 20px' }}>
-                <p style={{ fontSize: '12px', fontWeight: 800, color: 'var(--accent-terracotta)', margin: '0 0 10px 0', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'var(--font-body)' }}>
+              <div className="calm-sub-card" style={{ padding: '14px 16px' }}>
+                <p style={{ fontSize: '11.5px', fontWeight: 800, color: 'var(--accent-terracotta)', margin: '0 0 8px 0', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'var(--font-body)' }}>
                   Interviewer Personality
                 </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   {PERSONALITIES.map(p => {
                     const active = (config.personality || 'professional') === p.id;
                     return (
                       <div key={p.id} onClick={() => set('personality', p.id)} style={{
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                        padding: '10px 14px', borderRadius: '10px', cursor: 'pointer',
+                        padding: '8px 12px', borderRadius: '10px', cursor: 'pointer',
                         border: `1px solid ${active ? 'var(--btn-sage)' : 'var(--border-color)'}`,
                         backgroundColor: active ? 'var(--btn-sage)' : 'var(--bg-card)',
                         boxShadow: active ? '0 2px 8px rgba(82, 98, 87, 0.25)' : 'none',
                         transition: 'all 0.15s ease',
                       }}>
                         <div>
-                          <span style={{ fontSize: '13.5px', fontWeight: 700, color: active ? '#FFFFFF' : 'var(--main-heading)' }}>{p.label}</span>
-                          <span style={{ fontSize: '12.5px', color: active ? '#EAECE8' : 'var(--text-muted)', marginLeft: '8px' }}>{p.desc}</span>
+                          <span style={{ fontSize: '13px', fontWeight: 700, color: active ? '#FFFFFF' : 'var(--main-heading)' }}>{p.label}</span>
+                          <span style={{ fontSize: '12px', color: active ? '#EAECE8' : 'var(--text-muted)', marginLeft: '8px' }}>{p.desc}</span>
                         </div>
                         {active && <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#FFFFFF', flexShrink: 0 }} />}
                       </div>
@@ -839,8 +835,8 @@ export default function ConfigurationModule() {
               </div>
 
               {/* Duration */}
-              <div className="calm-sub-card" style={{ padding: '18px 20px' }}>
-                <p style={{ fontSize: '12px', fontWeight: 800, color: 'var(--accent-terracotta)', margin: '0 0 10px 0', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'var(--font-body)' }}>
+              <div className="calm-sub-card" style={{ padding: '14px 16px' }}>
+                <p style={{ fontSize: '11.5px', fontWeight: 800, color: 'var(--accent-terracotta)', margin: '0 0 8px 0', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'var(--font-body)' }}>
                   Session Duration
                 </p>
                 <div style={{ display: 'flex', gap: '8px' }}>
@@ -848,7 +844,7 @@ export default function ConfigurationModule() {
                     const active = (config.duration || '30') === d;
                     return (
                       <button key={d} onClick={() => set('duration', d)} style={{
-                        flex: 1, padding: '9px 0', borderRadius: '8px', fontSize: '13.5px', fontWeight: 700, cursor: 'pointer',
+                        flex: 1, padding: '8px 0', borderRadius: '8px', fontSize: '13px', fontWeight: 700, cursor: 'pointer',
                         border: `1px solid ${active ? 'var(--btn-sage)' : 'var(--border-color)'}`,
                         backgroundColor: active ? 'var(--btn-sage)' : 'var(--bg-card)',
                         color: active ? '#FFFFFF' : 'var(--body-text)',
@@ -868,14 +864,13 @@ export default function ConfigurationModule() {
         </div>
 
         {/* ── RIGHT: Settings panel ── */}
-        <div style={{ padding: '24px 28px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '16px', backgroundColor: 'var(--bg-card)', borderLeft: '1px solid var(--border-color)' }}>
+        <div className="saas-card-spec" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
 
           {/* Mode & Language */}
-          <div className="calm-sub-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <p style={{ margin: 0, fontSize: '11px', fontWeight: 800, color: 'var(--accent-terracotta)', textTransform: 'uppercase', letterSpacing: '0.6px', fontFamily: 'var(--font-body)' }}>Session Format</p>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
             <Field label="Interview Mode">
               <select style={selectStyle} value={config.mode || 'voice'} onChange={e => set('mode', e.target.value)}>
-                <option value="voice">Voice + Video (Live Adaptive AI)</option>
+                <option value="voice">Voice + Video (Adaptive)</option>
                 <option value="text">Text Only</option>
               </select>
             </Field>
@@ -887,27 +882,22 @@ export default function ConfigurationModule() {
           </div>
 
           {/* Feature toggles */}
-          <div className="calm-sub-card" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <p style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent-terracotta)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0, fontFamily: 'var(--font-body)' }}>
-              Proctoring & Hardware Feed
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {[
-                { key: 'enableVideo', label: 'Camera Video Feed' },
-                { key: 'enableMic',   label: 'Microphone Audio' },
-              ].map(item => (
-                <Toggle
-                  key={item.key}
-                  label={item.label}
-                  active={config[item.key] !== false}
-                  onToggle={() => set(item.key, config[item.key] === false ? true : false)}
-                />
-              ))}
-            </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            {[
+              { key: 'enableVideo', label: 'Camera Feed' },
+              { key: 'enableMic',   label: 'Microphone' },
+            ].map(item => (
+              <Toggle
+                key={item.key}
+                label={item.label}
+                active={config[item.key] !== false}
+                onToggle={() => set(item.key, config[item.key] === false ? true : false)}
+              />
+            ))}
           </div>
 
           {/* Summary */}
-          <div className="calm-sub-card" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div className="calm-sub-card" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <p style={{ margin: 0, fontSize: '11px', fontWeight: 800, color: 'var(--accent-terracotta)', textTransform: 'uppercase', letterSpacing: '0.5px', fontFamily: 'var(--font-body)' }}>
               Session Summary
             </p>
@@ -921,17 +911,15 @@ export default function ConfigurationModule() {
             ].filter(Boolean).map(({ label, value }) => (
               <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '12.5px', color: 'var(--body-text)' }}>{label}</span>
-                <span style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--main-heading)', maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--main-heading)', maxWidth: '220px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {value}
                 </span>
               </div>
             ))}
           </div>
 
-          <div style={{ flex: 1 }} />
-
           {/* Actions */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '4px' }}>
             {validationError && (
               <div style={{ fontSize: '12px', fontWeight: 700, color: '#B91C1C', backgroundColor: '#FEF2F2', border: '1px solid #FCA5A5', borderRadius: '8px', padding: '8px 10px' }}>
                 {validationError}
@@ -941,7 +929,7 @@ export default function ConfigurationModule() {
               onClick={handleContinueToDeviceCheck}
               className="btn-primary-spec"
               style={{
-                width: '100%', padding: '12px 18px', fontSize: '14px', fontWeight: 700, borderRadius: '10px',
+                width: '100%', padding: '11px 18px', fontSize: '14px', fontWeight: 700, borderRadius: '10px',
                 justifyContent: 'center', boxShadow: 'var(--shadow-3d-btn)'
               }}
             >
@@ -951,7 +939,7 @@ export default function ConfigurationModule() {
               onClick={() => setPipelineState('selection')}
               className="btn-secondary-spec"
               style={{
-                width: '100%', padding: '10px 14px', fontSize: '13px', fontWeight: 700, borderRadius: '10px',
+                width: '100%', padding: '9px 14px', fontSize: '13px', fontWeight: 700, borderRadius: '10px',
                 justifyContent: 'center'
               }}
             >

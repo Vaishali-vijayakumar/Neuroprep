@@ -241,16 +241,16 @@ export default function DeviceCheckModule({ setActiveTab }) {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', fontFamily: 'var(--font-body)', backgroundColor: 'var(--bg-page)', overflow: 'hidden' }}>
+    <div style={{ flex: 1, padding: '20px 32px 32px 32px', maxWidth: '1280px', margin: '0 auto', width: '100%', fontFamily: 'var(--font-body)' }}>
 
       {/* ── Slim Header ── */}
-      <div style={{ height: '56px', backgroundColor: 'var(--bg-card)', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', padding: '0 28px', gap: '14px', flexShrink: 0, boxShadow: '0 1px 3px rgba(45, 58, 48, 0.03)' }}>
+      <div className="saas-card-spec" style={{ padding: '14px 24px', display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', marginBottom: '18px' }}>
         <button onClick={handleBack} className="btn-secondary-spec" style={{ padding: '6px 14px', fontSize: '13px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
           <ArrowLeft size={14} /> Back
         </button>
         <span style={{ width: 1, height: 18, backgroundColor: 'var(--border-color)' }} />
         <span className="pill-tag" style={{ fontSize: '12px' }}>Step 3 of 3</span>
-        <span style={{ fontSize: '17px', fontWeight: 800, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>
+        <span style={{ fontSize: '18px', fontWeight: 800, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>
           Device Setup & Readiness Check
         </span>
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -262,10 +262,10 @@ export default function DeviceCheckModule({ setActiveTab }) {
       </div>
 
       {/* ── Body ── */}
-      <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 360px', overflow: 'hidden' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '18px', alignItems: 'stretch' }}>
 
         {/* LEFT: Camera Preview Box */}
-        <div style={{ position: 'relative', backgroundColor: '#1E2420', borderRight: '1px solid var(--border-color)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="saas-card-spec" style={{ position: 'relative', backgroundColor: '#1E2420', padding: 0, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '420px', maxHeight: '490px' }}>
 
           {/* Live Real Video Feed */}
           {!simulatedMode && (
@@ -383,7 +383,7 @@ export default function DeviceCheckModule({ setActiveTab }) {
         </div>
 
         {/* RIGHT: Checklist & Status Panel */}
-        <div style={{ backgroundColor: 'var(--bg-card)', padding: '24px 20px', display: 'flex', flexDirection: 'column', gap: '14px', overflowY: 'auto' }}>
+        <div className="saas-card-spec" style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '10px', justifyContent: 'space-between' }}>
 
           {/* Device Controls */}
           <div className="calm-sub-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

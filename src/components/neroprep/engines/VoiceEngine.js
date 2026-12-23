@@ -555,7 +555,7 @@ export class VoiceEngine {
     }
   }
 
-  async speak(text, { rate = 1.0, pitch = 1.0, gender = 'F', personality = 'professional', onSentenceChange, onSpeechActivity, onAudioLevel } = {}) {
+  async speak(text, { rate = 1.0, pitch = 1.0, pitchHz = '+0Hz', voice = '', gender = 'F', personality = 'professional', onSentenceChange, onSpeechActivity, onAudioLevel } = {}) {
     if (!text || this._destroyed) return Promise.resolve();
 
     const currentSpeechId = ++this._speechId;
@@ -579,7 +579,7 @@ export class VoiceEngine {
 
     // Try Backend Neural TTS (/api/interview/tts powered by edge-tts) first
     try {
-      const cacheKey = `${gender}|${personality}|${cleanText}`;
+      const cacheKey = `${voice}|${gender}|${pitchHz}|${personality}|${cleanText}`;
       let blob = this._ttsCache.get(cacheKey);
       if (!blob) {
         const ctrl = new AbortController();
@@ -588,7 +588,7 @@ export class VoiceEngine {
         const res = await fetch(`${API_BASE}/api/interview/tts`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: cleanText, gender, rate: 1.0, personality }),
+          body: JSON.stringify({ text: cleanText, voice, gender, rate: 1.0, pitch: pitchHz, personality }),
           signal: ctrl.signal,
         });
         clearTimeout(timeoutId);

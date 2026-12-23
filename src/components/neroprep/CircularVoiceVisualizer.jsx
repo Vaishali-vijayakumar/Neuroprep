@@ -10,8 +10,8 @@ import { Mic, Volume2, Loader2, Sparkles, Pause } from 'lucide-react';
  * (when the candidate speaks), without any human face or cartoon avatar.
  */
 export default function CircularVoiceVisualizer({
-  personaName = 'MAYA',
-  personaTitle = 'HR Talent Lead',
+  personaName = 'MORGAN',
+  personaTitle = 'Interview Evaluator',
   currentStage = 'Introduction',
   aiStatus = 'waiting', // 'speaking' | 'listening' | 'thinking' | 'evaluating' | 'waiting'
   isPaused = false,

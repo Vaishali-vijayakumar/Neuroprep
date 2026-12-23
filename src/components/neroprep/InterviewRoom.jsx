@@ -24,24 +24,28 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 const BORDER = 'var(--border-color, #D8D2CE)';
 const BG = 'var(--bg-page, #FAF3F6)';
 
-// ── Persona & Stage definitions per track ─────────────────────────────────────
+// ── Distinct Interviewer Personas, Voices & Tone Modulation per track ────────
 const TRACK_PERSONAS = {
-  hr: { name: 'MAYA', title: 'HR Talent Lead', gender: 'F' },
-  tech: { name: 'MAYA', title: 'Technical Talent Lead', gender: 'F' },
-  dsa: { name: 'MAYA', title: 'DSA Evaluator', gender: 'F' },
-  coding: { name: 'MAYA', title: 'Live Coding Lead', gender: 'F' },
-  system_design: { name: 'MAYA', title: 'System Architect', gender: 'F' },
-  lld: { name: 'MAYA', title: 'LLD Expert', gender: 'F' },
-  behavioral: { name: 'MAYA', title: 'Behavioral Evaluator', gender: 'F' },
-  managerial: { name: 'MAYA', title: 'Engineering Manager', gender: 'F' },
-  project: { name: 'MAYA', title: 'Project Viva Examiner', gender: 'F' },
-  resume: { name: 'MAYA', title: 'Resume Examiner', gender: 'F' },
-  stress: { name: 'MAYA', title: 'Stress Interviewer', gender: 'F' },
-  ai_ml: { name: 'MAYA', title: 'AI / ML Specialist', gender: 'F' },
-  cybersecurity: { name: 'MAYA', title: 'Security Specialist', gender: 'F' },
-  cloud: { name: 'MAYA', title: 'Cloud Architect', gender: 'F' },
-  devops: { name: 'MAYA', title: 'DevOps Engineer', gender: 'F' },
-  default: { name: 'MAYA', title: 'HR Talent Lead', gender: 'F' },
+  hr:            { name: 'MAYA',   title: 'HR Talent Lead',            gender: 'F', voice: 'en-US-AriaNeural',        pitchHz: '+2Hz', pitch: 1.04, rateMod: 0.98 },
+  tech:          { name: 'ALEX',   title: 'Senior Systems Engineer',   gender: 'M', voice: 'en-US-GuyNeural',         pitchHz: '-2Hz', pitch: 0.96, rateMod: 1.02 },
+  dsa:           { name: 'ARIA',   title: 'Algorithms Specialist',     gender: 'F', voice: 'en-US-JennyNeural',       pitchHz: '+3Hz', pitch: 1.06, rateMod: 1.03 },
+  coding:        { name: 'ROHAN',  title: 'Live Coding Lead',          gender: 'M', voice: 'en-IN-PrabhatNeural',     pitchHz: '-1Hz', pitch: 0.98, rateMod: 1.00 },
+  system_design: { name: 'DANIEL', title: 'Principal System Architect',gender: 'M', voice: 'en-GB-RyanNeural',        pitchHz: '-5Hz', pitch: 0.90, rateMod: 0.95 },
+  lld:           { name: 'ETHAN',  title: 'Object Design Lead',        gender: 'M', voice: 'en-US-ChristopherNeural', pitchHz: '-3Hz', pitch: 0.94, rateMod: 0.98 },
+  behavioral:    { name: 'CLARA',  title: 'Behavioral Evaluator',      gender: 'F', voice: 'en-GB-SoniaNeural',       pitchHz: '+1Hz', pitch: 1.02, rateMod: 0.96 },
+  managerial:    { name: 'SARAH',  title: 'Engineering Manager',       gender: 'F', voice: 'en-US-MichelleNeural',    pitchHz: '-2Hz', pitch: 0.97, rateMod: 0.97 },
+  project:       { name: 'VIKRAM', title: 'Project Viva Examiner',     gender: 'M', voice: 'en-IN-PrabhatNeural',     pitchHz: '-2Hz', pitch: 0.96, rateMod: 1.00 },
+  resume:        { name: 'PRIYA',  title: 'Senior Talent Partner',     gender: 'F', voice: 'en-IN-NeerjaNeural',      pitchHz: '+2Hz', pitch: 1.05, rateMod: 0.99 },
+  stress:        { name: 'VICTOR', title: 'Pressure Round Lead',       gender: 'M', voice: 'en-GB-ThomasNeural',      pitchHz: '-6Hz', pitch: 0.88, rateMod: 1.06 },
+  ai_ml:         { name: 'NOVA',   title: 'AI / ML Research Lead',     gender: 'F', voice: 'en-US-AmberNeural',       pitchHz: '+1Hz', pitch: 1.03, rateMod: 1.02 },
+  cybersecurity: { name: 'CIPHER', title: 'Security Architect',        gender: 'M', voice: 'en-US-EricNeural',        pitchHz: '-4Hz', pitch: 0.92, rateMod: 0.96 },
+  cybersec:      { name: 'CIPHER', title: 'Security Architect',        gender: 'M', voice: 'en-US-EricNeural',        pitchHz: '-4Hz', pitch: 0.92, rateMod: 0.96 },
+  cloud:         { name: 'MARCUS', title: 'Cloud Architect',           gender: 'M', voice: 'en-US-DavisNeural',       pitchHz: '-3Hz', pitch: 0.95, rateMod: 0.99 },
+  devops:        { name: 'SOREN',  title: 'Site Reliability Lead',     gender: 'M', voice: 'en-AU-WilliamNeural',     pitchHz: '-3Hz', pitch: 0.94, rateMod: 1.01 },
+  qa:            { name: 'ANANYA', title: 'QA & Automation Lead',      gender: 'F', voice: 'en-IN-NeerjaNeural',      pitchHz: '+1Hz', pitch: 1.02, rateMod: 0.98 },
+  communication: { name: 'ELENA',  title: 'Communication Evaluator',   gender: 'F', voice: 'en-AU-NatashaNeural',     pitchHz: '+2Hz', pitch: 1.05, rateMod: 0.97 },
+  gd:            { name: 'ELENA',  title: 'Discussion Moderator',      gender: 'F', voice: 'en-AU-NatashaNeural',     pitchHz: '+2Hz', pitch: 1.05, rateMod: 0.97 },
+  default:       { name: 'MORGAN', title: 'Technical Interviewer',     gender: 'M', voice: 'en-US-AndrewNeural',      pitchHz: '+0Hz', pitch: 1.00, rateMod: 1.00 },
 };
 
 const TRACK_STAGES = {
@@ -414,7 +418,10 @@ export default function InterviewRoom() {
 
     if (voiceRef.current?.speak) {
       voiceRef.current.speak(text, {
-        rate: playbackSpeed,
+        rate: Number((playbackSpeed * (persona.rateMod || 1.0)).toFixed(2)),
+        pitch: persona.pitch || 1.0,
+        pitchHz: persona.pitchHz || '+0Hz',
+        voice: persona.voice || '',
         gender: persona.gender || 'F',
         personality,
         onAudioLevel: (lvl, spec) => {
@@ -1579,7 +1586,7 @@ export default function InterviewRoom() {
               }}>
                 <Sparkles size={15} color="var(--btn-sage)" style={{ flexShrink: 0, marginTop: '2px' }} />
                 <div>
-                  <strong>Maya's Gentle Prompt:</strong> {recoveryHint}
+                  <strong>{persona.name.charAt(0) + persona.name.slice(1).toLowerCase()}'s Gentle Prompt:</strong> {recoveryHint}
                 </div>
               </div>
             )}
@@ -1599,8 +1606,8 @@ export default function InterviewRoom() {
                 aiStatus === 'listening'
                   ? 'Listening to your answer... Speak naturally, or edit/type your response here.'
                   : aiStatus === 'speaking'
-                  ? 'Maya is speaking... Press Space or Finish listening to begin your answer.'
-                  : 'Maya is processing...'
+                  ? `${persona.name.charAt(0) + persona.name.slice(1).toLowerCase()} is speaking... Press Space or interrupt to begin your answer.`
+                  : `${persona.name.charAt(0) + persona.name.slice(1).toLowerCase()} is processing...`
               }
               rows={6}
               style={{

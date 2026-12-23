@@ -18,6 +18,7 @@ class TTSRequest(BaseModel):
     voice: str = ""
     gender: str = "F"
     rate: float = 1.0
+    pitch: str = "+0Hz"
     personality: str = "professional"
 
 
@@ -104,7 +105,8 @@ async def synthesize_speech(req: TTSRequest):
         import edge_tts
         rate_pct = int(round((max(0.5, min(2.0, req.rate or 1.0)) - 1.0) * 100))
         rate_str = f"+{rate_pct}%" if rate_pct >= 0 else f"{rate_pct}%"
-        communicate = edge_tts.Communicate(text[:1200], voice=voice, rate=rate_str)
+        pitch_str = req.pitch if (req.pitch and ("Hz" in req.pitch)) else "+0Hz"
+        communicate = edge_tts.Communicate(text[:1200], voice=voice, rate=rate_str, pitch=pitch_str)
         audio_buffer = io.BytesIO()
         async for chunk in communicate.stream():
             if chunk["type"] == "audio":

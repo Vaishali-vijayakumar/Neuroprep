@@ -106,9 +106,9 @@ export default function ListenRepeatModule({ userEmail, track, onBack, onComplet
     <div className="saas-card-spec" style={{ padding: '28px', maxWidth: '840px', margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
         <button type="button" onClick={onBack} className="btn-secondary-spec" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12.5px' }}>
-          <ArrowLeft size={14} /> Back to NeuroSpeak
+          <ArrowLeft size={14} /> Back to Overview
         </button>
-        <span className="pill-tag">Module 02 • Listen & Repeat</span>
+        <span className="pill-tag">Part 02 • Listen & Repeat</span>
       </div>
 
       {stage === 'intro' && (
@@ -143,7 +143,7 @@ export default function ListenRepeatModule({ userEmail, track, onBack, onComplet
 
           <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>
             <input type="checkbox" checked={strictMode} onChange={(e) => setStrictMode(e.target.checked)} />
-            Strict Assessment Mode (Single audio playback only, no replay)
+            Exam Mode (Single audio playback only, no replay)
           </label>
 
           <button type="button" onClick={startExercise} className="btn-primary-spec" style={{ alignSelf: 'flex-start', padding: '11px 24px' }}>

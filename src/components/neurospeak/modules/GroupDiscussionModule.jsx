@@ -138,9 +138,9 @@ export default function GroupDiscussionModule({ userEmail, track, onBack, onComp
     <div className="saas-card-spec" style={{ padding: '28px', maxWidth: '920px', margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
         <button type="button" onClick={onBack} className="btn-secondary-spec" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12.5px' }}>
-          <ArrowLeft size={14} /> Back to NeuroSpeak
+          <ArrowLeft size={14} /> Back to Overview
         </button>
-        <span className="pill-tag">Module 05 • Group Discussion Simulator</span>
+        <span className="pill-tag">Part 05 • Group Discussion Practice</span>
       </div>
 
       {stage === 'intro' && (
@@ -213,7 +213,7 @@ export default function GroupDiscussionModule({ userEmail, track, onBack, onComp
               <Send size={14} /> {busy ? 'Responding...' : 'Contribute'}
             </button>
             <button type="button" onClick={handleConclude} disabled={busy} className="btn-secondary-spec" style={{ padding: '9px 16px' }}>
-              Conclude & Evaluate
+              Finish & View Feedback
             </button>
           </div>
         </div>

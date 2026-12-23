@@ -17,20 +17,20 @@ import SevenDayPlanModule from './modules/SevenDayPlanModule';
 import AICoachView from './modules/AICoachView';
 
 const CORE_MODULES = [
-  { id: 'reading', num: '01', name: 'Reading & Pronunciation', desc: 'Read IT & business passages aloud; check accuracy, pace, and clarity.', Icon: BookOpen },
-  { id: 'listen_repeat', num: '02', name: 'Listen & Repeat', desc: 'Train auditory memory and verbatim sentence repetition accuracy.', Icon: Headphones },
-  { id: 'grammar', num: '03', name: 'Grammar & Sentence Formation', desc: 'Master 12 placement grammar & corporate phrasing question types.', Icon: CheckSquare },
-  { id: 'topic_speaking', num: '04', name: 'Topic-Based Speaking', desc: '15s prep + 60–120s structured speaking across tech & workplace topics.', Icon: Mic },
-  { id: 'group_discussion', num: '05', name: 'Group Discussion Simulator', desc: 'Debate 5 distinct AI participants with turn-based voice interaction.', Icon: Users },
-  { id: 'corporate_email', num: '06', name: 'Corporate Email Writing', desc: 'Draft workplace emails with separate original & AI-improved review.', Icon: Mail },
-  { id: 'hr_sim', num: '07', name: 'HR Communication Simulator', desc: 'Voice-based HR rounds with adaptive follow-ups & answer polish.', Icon: MessageSquare },
+  { id: 'reading', num: '01', name: 'Reading & Pronunciation', desc: 'Read placement and workplace passages aloud to improve clarity, pace, and accuracy.', Icon: BookOpen },
+  { id: 'listen_repeat', num: '02', name: 'Listen & Repeat', desc: 'Strengthen listening comprehension and accurate sentence repetition.', Icon: Headphones },
+  { id: 'grammar', num: '03', name: 'Grammar & Sentence Formation', desc: 'Practice essential placement grammar rules and formal sentence structure.', Icon: CheckSquare },
+  { id: 'topic_speaking', num: '04', name: 'Topic-Based Speaking', desc: 'Prepare for 15 seconds and speak clearly for 60–120 seconds on placement topics.', Icon: Mic },
+  { id: 'group_discussion', num: '05', name: 'Group Discussion Practice', desc: 'Participate in a moderated group discussion with balanced viewpoints.', Icon: Users },
+  { id: 'corporate_email', num: '06', name: 'Corporate Email Writing', desc: 'Write formal workplace emails and compare your draft with an improved version.', Icon: Mail },
+  { id: 'hr_sim', num: '07', name: 'HR Interview Practice', desc: 'Answer common HR interview questions with follow-up prompts and feedback.', Icon: MessageSquare },
 ];
 
 const SPECIAL_EXERCISES = [
-  { id: 'tech_explain', name: 'Technical Explanation Challenge', desc: 'Explain OOP, DBMS, SQL, OS, or your project in simple English (60–90s).', Icon: Cpu },
-  { id: 'impromptu', name: 'Impromptu Speaking Challenge', desc: '10s prep + 60s spontaneous speaking on placement topics.', Icon: Zap },
-  { id: 'comm_recovery', name: 'Interview Communication Recovery', desc: 'Rephrase, clarify politely, and recover smoothly when stuck.', Icon: RefreshCw },
-  { id: 'seven_day_plan', name: '7-Day Placement Communication Plan', desc: 'Guided daily challenge across all 7 communication pillars.', Icon: Calendar },
+  { id: 'tech_explain', name: 'Explain Technical Subjects Simply', desc: 'Practice explaining academic concepts in clear, everyday English (60–90 seconds).', Icon: Cpu },
+  { id: 'impromptu', name: 'Impromptu Speaking Exercise', desc: 'Think for 10 seconds and speak persuasively for 60 seconds.', Icon: Zap },
+  { id: 'comm_recovery', name: 'Interview Recovery Practice', desc: 'Practice asking for clarification politely and recovering smoothly if you pause.', Icon: RefreshCw },
+  { id: 'seven_day_plan', name: '7-Day Placement Study Plan', desc: 'Follow a structured daily schedule across all seven communication skills.', Icon: Calendar },
 ];
 
 export default function NeuroSpeakLab({ userProfile = {}, setActiveTab }) {
@@ -122,22 +122,22 @@ export default function NeuroSpeakLab({ userProfile = {}, setActiveTab }) {
                 <ArrowLeft size={13} /> Dashboard
               </button>
             )}
-            <span className="pill-tag">NeuroSpeak • IT Placement Communication Lab</span>
+            <span className="pill-tag">Placement Communication Preparation</span>
           </div>
           <h1 style={{ fontSize: '28px', fontWeight: 700, color: 'var(--main-heading)', margin: '0 0 6px 0' }}>
-            NeuroSpeak
+            Communication & Interview Readiness
           </h1>
           <p style={{ fontSize: '14.5px', color: 'var(--body-text)', margin: 0 }}>
-            Build the communication skills required to succeed in IT placement assessments, HR interviews and corporate environments.
+            Develop the spoken English, listening accuracy, and professional writing skills required for campus placement assessments, group discussions, and HR interviews.
           </p>
         </div>
 
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button type="button" onClick={() => setActiveView('ai_coach')} className="btn-secondary-spec" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '10px 18px', fontSize: '13px' }}>
-            <Sparkles size={15} color="var(--btn-sage)" /> AI Communication Coach
+            <Sparkles size={15} color="var(--btn-sage)" /> Personalized Study Guide
           </button>
           <button type="button" onClick={() => setActiveView('mock_test')} className="btn-primary-spec" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '10px 20px', fontSize: '13.5px' }}>
-            <Play size={15} /> Start Full Communication Mock Test
+            <Play size={15} /> Take Full Communication Assessment
           </button>
         </div>
       </div>
@@ -161,12 +161,12 @@ export default function NeuroSpeakLab({ userProfile = {}, setActiveTab }) {
         <div className="saas-card-spec" style={{ padding: '18px' }}>
           <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Total Practice Sessions</div>
           <div style={{ fontSize: '26px', fontWeight: 800, color: 'var(--main-heading)', marginTop: '4px' }}>{attempts.length}</div>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{uniqueModules}/7 core modules tried</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{uniqueModules}/7 core areas practiced</div>
         </div>
         <div className="saas-card-spec" style={{ padding: '18px' }}>
           <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Focus Area</div>
-          <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--accent-terracotta)', marginTop: '8px' }}>{weakestSkill}</div>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>Lowest recent average</div>
+          <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--accent-terracotta)', marginTop: '8px' }}>{weakestSkill === 'Complete a module to diagnose' ? 'Complete an exercise to view' : weakestSkill}</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>Area needing attention</div>
         </div>
       </div>
 
@@ -222,10 +222,10 @@ export default function NeuroSpeakLab({ userProfile = {}, setActiveTab }) {
         </div>
       </div>
 
-      {/* 7 Core Practice Modules */}
+      {/* 7 Core Practice Areas */}
       <div>
         <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--main-heading)', marginBottom: '12px' }}>
-          Core Placement Communication Modules
+          Core Placement Communication Practice
         </h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
           {CORE_MODULES.map((m) => {
@@ -236,7 +236,7 @@ export default function NeuroSpeakLab({ userProfile = {}, setActiveTab }) {
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                     <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--btn-sage)', backgroundColor: '#EAECE8', padding: '3px 8px', borderRadius: '6px' }}>
-                      MODULE {m.num}
+                      PART {m.num}
                     </span>
                     {isRecommended && (
                       <span style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--accent-terracotta)' }}>Recommended</span>
@@ -249,7 +249,7 @@ export default function NeuroSpeakLab({ userProfile = {}, setActiveTab }) {
                   <p style={{ fontSize: '12.5px', color: 'var(--body-text)', margin: 0, lineHeight: 1.45 }}>{m.desc}</p>
                 </div>
                 <button type="button" onClick={() => setActiveView(m.id)} className="btn-primary-spec" style={{ padding: '8px 14px', fontSize: '12.5px', alignSelf: 'flex-start' }}>
-                  Open Module
+                  Start Practice
                 </button>
               </div>
             );
@@ -260,7 +260,7 @@ export default function NeuroSpeakLab({ userProfile = {}, setActiveTab }) {
       {/* Specialized Challenges & 7-Day Plan */}
       <div>
         <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--main-heading)', marginBottom: '12px' }}>
-          Specialized Placement Challenges & 7-Day Plan
+          Focused Interview Exercises & 7-Day Study Plan
         </h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
           {SPECIAL_EXERCISES.map((ex) => {
@@ -275,7 +275,7 @@ export default function NeuroSpeakLab({ userProfile = {}, setActiveTab }) {
                   <p style={{ fontSize: '12.5px', color: 'var(--body-text)', margin: 0, lineHeight: 1.45 }}>{ex.desc}</p>
                 </div>
                 <button type="button" onClick={() => setActiveView(ex.id)} className="btn-secondary-spec" style={{ padding: '7px 14px', fontSize: '12.5px', alignSelf: 'flex-start' }}>
-                  Launch
+                  Start Exercise
                 </button>
               </div>
             );

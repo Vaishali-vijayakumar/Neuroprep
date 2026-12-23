@@ -22,9 +22,9 @@ export default function AICoachView({ attempts = [], readinessScore = 0, weights
     <div className="saas-card-spec" style={{ padding: '28px', maxWidth: '900px', margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
         <button type="button" onClick={onBack} className="btn-secondary-spec" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12.5px' }}>
-          <ArrowLeft size={14} /> Back to NeuroSpeak
+          <ArrowLeft size={14} /> Back to Overview
         </button>
-        <span className="pill-tag">AI Communication Coach & Scorecard Settings</span>
+        <span className="pill-tag">Personalized Study Guide & Assessment Weights</span>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>

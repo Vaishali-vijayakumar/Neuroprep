@@ -117,9 +117,9 @@ export default function ReadingPronunciationModule({ userEmail, track, onBack, o
     <div className="saas-card-spec" style={{ padding: '28px', maxWidth: '880px', margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
         <button type="button" onClick={onBack} className="btn-secondary-spec" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12.5px' }}>
-          <ArrowLeft size={14} /> Back to NeuroSpeak
+          <ArrowLeft size={14} /> Back to Overview
         </button>
-        <span className="pill-tag">Module 01 • Reading & Pronunciation</span>
+        <span className="pill-tag">Part 01 • Reading & Pronunciation</span>
       </div>
 
       {stage === 'intro' && (
@@ -222,14 +222,14 @@ export default function ReadingPronunciationModule({ userEmail, track, onBack, o
               </button>
             )}
             <button type="button" onClick={handleSubmit} disabled={evaluating} className="btn-primary-spec" style={{ padding: '10px 22px' }}>
-              {evaluating ? 'Evaluating...' : 'Submit for Evaluation'}
+              {evaluating ? 'Reviewing...' : 'Submit Response'}
             </button>
           </div>
 
           <textarea
             value={[transcript, interim].filter(Boolean).join(' ')}
             onChange={(e) => { setTranscript(e.target.value); setInterim(''); }}
-            placeholder="Your live speech transcript will appear here..."
+            placeholder="Your spoken response will appear here as text..."
             rows={4}
             style={{ width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-color)', backgroundColor: '#FCF9F6', fontSize: '14px' }}
           />
@@ -245,7 +245,7 @@ export default function ReadingPronunciationModule({ userEmail, track, onBack, o
             </div>
             <div style={{ display: 'flex', gap: '16px', fontSize: '13px', fontWeight: 700 }}>
               <span>Word Accuracy: {result.diff?.accuracy ?? result.metrics?.clarity}%</span>
-              <span>Pace: {result.wpm} WPM</span>
+              <span>Speaking Pace: {result.wpm >= 110 && result.wpm <= 160 ? 'Steady' : result.wpm > 160 ? 'Fast' : 'Measured'}</span>
             </div>
           </div>
 

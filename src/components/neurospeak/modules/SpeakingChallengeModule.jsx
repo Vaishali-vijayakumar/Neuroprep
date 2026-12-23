@@ -127,10 +127,10 @@ export default function SpeakingChallengeModule({ mode = 'topic_speaking', userE
   };
 
   const titleMap = {
-    topic_speaking: { tag: 'Module 04 • Topic-Based Speaking', heading: 'Topic-Based Speaking Test', desc: '15 seconds preparation followed by 60–120 seconds of structured speaking.' },
-    tech_explain: { tag: 'Special Challenge • Technical Explanation', heading: 'Technical Explanation Challenge', desc: 'Explain core IT concepts in simple, jargon-free English for HR or non-technical stakeholders (60–90s).' },
-    impromptu: { tag: 'Quick Thinking • Impromptu Speaking', heading: 'Impromptu Speaking Challenge', desc: '10 seconds to think, 60 seconds to speak clearly and persuasively.' },
-  }[mode] || { tag: 'Speaking', heading: 'Speaking Challenge', desc: '' };
+    topic_speaking: { tag: 'Part 04 • Topic-Based Speaking', heading: 'Topic-Based Speaking Practice', desc: '15 seconds to prepare followed by 60–120 seconds of structured speaking.' },
+    tech_explain: { tag: 'Focused Exercise • Simple Concept Explanation', heading: 'Explain Technical Subjects Simply', desc: 'Explain core academic concepts in clear, everyday English for HR or non-technical interviewers (60–90 seconds).' },
+    impromptu: { tag: 'Quick Thinking • Impromptu Speaking', heading: 'Impromptu Speaking Exercise', desc: '10 seconds to prepare and 60 seconds to speak clearly and persuasively.' },
+  }[mode] || { tag: 'Speaking', heading: 'Speaking Practice', desc: '' };
 
   return (
     <div className="saas-card-spec" style={{ padding: '28px', maxWidth: '860px', margin: '0 auto' }}>
@@ -233,7 +233,7 @@ export default function SpeakingChallengeModule({ mode = 'topic_speaking', userE
               <div style={{ fontSize: '28px', fontWeight: 800, color: 'var(--main-heading)' }}>{result.overall_score}/100</div>
             </div>
             <div style={{ fontSize: '13px', fontWeight: 700 }}>
-              {result.wpm} WPM • {result.filler_count} Filler(s) • {speakSeconds}s
+              Pace: {result.wpm >= 110 && result.wpm <= 160 ? 'Steady' : result.wpm > 160 ? 'Fast' : 'Measured'} • Hesitation Words: {result.filler_count} • {speakSeconds}s
             </div>
           </div>
 

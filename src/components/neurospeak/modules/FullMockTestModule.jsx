@@ -353,11 +353,11 @@ export default function FullMockTestModule({ userEmail, track, weights = DEFAULT
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ padding: '18px', borderRadius: '14px', backgroundColor: '#EAECE8', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--btn-sage)' }}>Communication Readiness Scorecard</div>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--btn-sage)' }}>Communication Assessment Report</div>
               <div style={{ fontSize: '30px', fontWeight: 800 }}>{report.overall_score}/100</div>
             </div>
             <div style={{ fontSize: '13px', fontWeight: 700 }}>
-              Grammar: {report.grammar_correct} • Pace: {report.wpm} WPM • Fillers: {report.filler_count}
+              Grammar: {report.grammar_correct} • Pace: {report.wpm >= 110 && report.wpm <= 160 ? 'Steady' : report.wpm > 160 ? 'Fast' : 'Measured'} • Hesitation Words: {report.filler_count}
             </div>
           </div>
 

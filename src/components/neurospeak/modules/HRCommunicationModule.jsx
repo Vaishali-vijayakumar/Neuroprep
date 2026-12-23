@@ -105,9 +105,9 @@ export default function HRCommunicationModule({ mode = 'hr_sim', userEmail, trac
     <div className="saas-card-spec" style={{ padding: '28px', maxWidth: '880px', margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
         <button type="button" onClick={onBack} className="btn-secondary-spec" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontSize: '12.5px' }}>
-          <ArrowLeft size={14} /> Back to NeuroSpeak
+          <ArrowLeft size={14} /> Back to Overview
         </button>
-        <span className="pill-tag">{isRecovery ? 'Special • Interview Communication Recovery' : 'Module 07 • HR Communication Simulator'}</span>
+        <span className="pill-tag">{isRecovery ? 'Focused Practice • Interview Recovery' : 'Part 07 • HR Interview Practice'}</span>
       </div>
 
       {stage === 'intro' && (

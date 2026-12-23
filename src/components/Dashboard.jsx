@@ -789,7 +789,7 @@ export default function Dashboard({
         />
       </section>
 
-      {/* 5. NEUROSPEAK — IT PLACEMENT COMMUNICATION LAB */}
+      {/* 5. PLACEMENT COMMUNICATION PREPARATION */}
       <section style={{ marginBottom: '36px' }}>
         <div className="saas-card-spec" style={{ padding: '32px' }}>
           
@@ -798,14 +798,14 @@ export default function Dashboard({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
                 <span className="pill-tag">
-                  IT Placement Communication Lab
+                  Placement Communication Preparation
                 </span>
               </div>
               <h3 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--secondary-heading)', margin: 0 }}>
-                NeuroSpeak — Communication & Workplace Readiness
+                Communication & Interview Readiness
               </h3>
               <p style={{ fontSize: '13.5px', color: 'var(--body-text)', margin: '6px 0 0 0' }}>
-                Build the communication skills required to succeed in IT placement assessments, HR interviews and corporate environments.
+                Develop the spoken English, listening accuracy, and professional writing skills required for campus placement assessments, group discussions, and HR interviews.
               </p>
             </div>
 
@@ -814,61 +814,61 @@ export default function Dashboard({
               className="btn-primary-spec" 
               style={{ fontSize: '13px', padding: '10px 22px', display: 'flex', alignItems: 'center', gap: '6px' }}
             >
-              Open NeuroSpeak Lab
+              Start Communication Practice
             </button>
           </div>
 
-          {/* 3 NeuroSpeak Pillar Cards */}
+          {/* 3 Communication Pillar Cards */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginBottom: '20px' }}>
             
             <div className="saas-card-spec" style={{ padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
                 <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Modules 01–03 • Spoken & Verbal Core
+                  Spoken English & Grammar
                 </span>
                 <p style={{ fontSize: '18px', fontWeight: 800, color: 'var(--main-heading)', margin: '8px 0 6px 0' }}>
-                  Reading, Listen & Repeat, Grammar
+                  Reading, Listening & Grammar Practice
                 </p>
                 <p style={{ fontSize: '12.5px', color: 'var(--body-text)', margin: 0, lineHeight: 1.5 }}>
-                  Practice passage reading, verbatim sentence repetition, and 12 placement grammar & corporate phrasing patterns.
+                  Practice reading aloud clearly, repeating spoken sentences accurately, and answering placement grammar questions with confidence.
                 </p>
               </div>
               <div style={{ marginTop: '14px', borderTop: '1px solid #D8D2CE', paddingTop: '10px', fontSize: '11.5px', color: 'var(--btn-sage)', fontWeight: 700 }}>
-                Tracks: TCS, Infosys, Wipro, Cognizant, Accenture
+                Aligned with Campus Recruitment Assessments (TCS, Infosys, Wipro, Cognizant, Accenture)
               </div>
             </div>
 
             <div className="saas-card-spec" style={{ padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
                 <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Modules 04–06 • Workplace & GD
+                  Group Discussion & Writing
                 </span>
                 <p style={{ fontSize: '18px', fontWeight: 800, color: 'var(--main-heading)', margin: '8px 0 6px 0' }}>
-                  Topic Speaking, AI GD & Corporate Email
+                  Structured Speaking, Group Discussions & Email Writing
                 </p>
                 <p style={{ fontSize: '12.5px', color: 'var(--body-text)', margin: 0, lineHeight: 1.5 }}>
-                  Simulate 5-participant AI Group Discussions, spontaneous speaking rounds, and real-world corporate email writing.
+                  Practice expressing ideas clearly on common placement topics, participating in moderated group discussions, and writing formal workplace emails.
                 </p>
               </div>
               <div style={{ marginTop: '14px', borderTop: '1px solid #D8D2CE', paddingTop: '10px', fontSize: '11.5px', color: 'var(--secondary-olive)', fontWeight: 700 }}>
-                Includes 40-Min Full Placement Mock Assessment
+                Includes a 40-Minute Timed Communication Assessment
               </div>
             </div>
 
             <div className="saas-card-spec" style={{ padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
                 <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Module 07 & Challenges • HR & Tech
+                  HR Interviews & Guided Plan
                 </span>
                 <p style={{ fontSize: '18px', fontWeight: 800, color: 'var(--main-heading)', margin: '8px 0 6px 0' }}>
-                  HR Simulator, Tech Explain & 7-Day Plan
+                  HR Interview Practice, Concept Explanation & 7-Day Plan
                 </p>
                 <p style={{ fontSize: '12.5px', color: 'var(--body-text)', margin: 0, lineHeight: 1.5 }}>
-                  Explain OOP/DBMS/SQL in simple English, practice interview recovery, and follow the 7-Day Communication Plan.
+                  Practice answering common HR questions, explaining academic subjects in simple terms, and following a guided 7-day preparation schedule.
                 </p>
               </div>
               <div style={{ marginTop: '14px', borderTop: '1px solid #D8D2CE', paddingTop: '10px', fontSize: '11.5px', color: 'var(--accent-terracotta)', fontWeight: 700 }}>
-                AI Communication Coach & Readiness Scorecard
+                Includes Personalized Feedback & Improvement Plan
               </div>
             </div>
 
@@ -885,10 +885,10 @@ export default function Dashboard({
           }}>
             <div style={{ flex: 1, minWidth: '280px' }}>
               <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--main-heading)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '2px' }}>
-                NeuroSpeak Guided Preparation:
+                Guided Placement Preparation:
               </span>
               <span style={{ fontSize: '13px', color: 'var(--body-text)', lineHeight: 1.4 }}>
-                Select your target placement track (IT Service, Product-Based, HR & Management, or Beginner) and track your Communication Readiness Score.
+                Select your target recruitment track (IT Service Companies, Product Companies, HR & Management, or Beginner Foundation) and track your communication readiness.
               </span>
             </div>
 
@@ -897,7 +897,7 @@ export default function Dashboard({
               className="btn-secondary-spec"
               style={{ fontSize: '12px', padding: '8px 16px', fontWeight: 700, whiteSpace: 'nowrap' }}
             >
-              Launch Communication Lab
+              Begin Guided Practice
             </button>
           </div>
 

@@ -1004,116 +1004,111 @@ export default function InterviewRoom() {
   }[questionMeta.questionType] || 'Core Question';
 
   return (
-    <div style={{
-      padding: '24px',
-      maxWidth: '1180px',
-      margin: '0 auto',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '20px',
-      fontFamily: 'var(--font-body)',
-    }}>
+    <div style={{ backgroundColor: 'var(--bg-page)', minHeight: '100vh', fontFamily: 'var(--font-body)' }}>
 
-      {/* ── 1. INTERVIEW NAVIGATION BAR ─────────────────────────────────────── */}
-      <div className="saas-card-spec" style={{
-        padding: '16px 22px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '12px',
+      {/* ── 1. PAGE HEADER (Matches SelectionModule / NeuroSpeak / Dashboard) ── */}
+      <div style={{
+        background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)',
+        borderBottom: '1px solid var(--border-color)',
+        padding: '22px 32px',
       }}>
-        {/* Interviewer Identity */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span className="pill-tag" style={{ textTransform: 'uppercase' }}>
-            {String(trackId).replace(/_/g, ' ')}
-          </span>
-          <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>
-            {persona.name} ({persona.title})
-          </span>
-        </div>
+        <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
+            <div>
+              <span className="pill-tag" style={{ marginBottom: '8px', display: 'inline-block', textTransform: 'uppercase' }}>
+                {String(trackId).replace(/_/g, ' ')} • Live Voice Interview
+              </span>
+              <h1 style={{ fontSize: '26px', fontWeight: 800, color: 'var(--main-heading)', margin: '0 0 4px 0', letterSpacing: '-0.5px', fontFamily: 'var(--font-heading)' }}>
+                {persona.name} — {persona.title}
+              </h1>
+              <p style={{ color: 'var(--text-muted)', fontSize: '14px', margin: 0, fontFamily: 'var(--font-body)' }}>
+                Stage: <strong style={{ color: 'var(--main-heading)' }}>{currentStageName}</strong> • Speak naturally or type your response at your own pace.
+              </p>
+            </div>
 
-        {/* Stage Progress Stepper */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-          {(stages || []).map((stg, i) => {
-            const isDone = i < activeStageIdx;
-            const isActive = i === activeStageIdx;
-            return (
-              <React.Fragment key={stg || i}>
-                <div style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  padding: isActive ? '3px 9px' : '3px 4px',
-                  borderRadius: '999px',
-                  backgroundColor: isActive ? '#EAECE8' : 'transparent',
-                  border: isActive ? '1px solid var(--btn-sage)' : '1px solid transparent',
-                }}>
-                  <div style={{
-                    width: '7px',
-                    height: '7px',
-                    borderRadius: '50%',
-                    backgroundColor: isActive || isDone ? 'var(--btn-sage)' : BORDER,
-                  }} />
-                  <span style={{
-                    fontSize: '11.5px',
-                    fontWeight: isActive ? 700 : isDone ? 600 : 500,
-                    color: isActive ? 'var(--btn-sage)' : isDone ? 'var(--main-heading)' : 'var(--text-muted)',
-                  }}>
-                    {stg}
-                  </span>
-                </div>
-                {i < stages.length - 1 && (
-                  <div style={{ width: '12px', height: '1px', backgroundColor: isDone ? 'var(--btn-sage)' : BORDER }} />
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
-
-        {/* Timer & Exit/End */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '5px 10px',
-            borderRadius: '8px',
-            backgroundColor: '#FCF9F6',
-            border: `1px solid ${BORDER}`,
-            fontSize: '13px',
-            fontWeight: 700,
-            color: 'var(--main-heading)',
-            fontFamily: 'var(--font-code)',
-          }}>
-            <Clock size={13} color="var(--btn-sage)" />
-            {formatTimer(elapsedSeconds)}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '7px 12px',
+                borderRadius: '8px',
+                backgroundColor: '#FCF9F6',
+                border: `1px solid ${BORDER}`,
+                fontSize: '13px',
+                fontWeight: 700,
+                color: 'var(--main-heading)',
+                fontFamily: 'var(--font-code)',
+              }}>
+                <Clock size={14} color="var(--btn-sage)" />
+                {formatTimer(elapsedSeconds)}
+              </div>
+              <button
+                type="button"
+                onClick={handleExit}
+                className="btn-secondary-spec"
+                style={{ padding: '8px 16px', fontSize: '13px', borderRadius: '8px', cursor: 'pointer', fontFamily: 'var(--font-body)' }}
+              >
+                Exit Interview
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowEndConfirm(true)}
+                className="btn-primary-spec"
+                style={{ padding: '8px 18px', fontSize: '13px', borderRadius: '8px', cursor: 'pointer', fontFamily: 'var(--font-body)' }}
+              >
+                End Interview
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={handleExit}
-            className="btn-secondary-spec"
-            style={{ padding: '6px 13px', fontSize: '12px', borderRadius: '8px', cursor: 'pointer' }}
-          >
-            Exit Interview
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowEndConfirm(true)}
-            className="btn-primary-spec"
-            style={{ padding: '6px 15px', fontSize: '12px', borderRadius: '8px', cursor: 'pointer' }}
-          >
-            End Interview
-          </button>
+
+          {/* Stage Progress Stepper */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', paddingTop: '4px' }}>
+            {(stages || []).map((stg, i) => {
+              const isDone = i < activeStageIdx;
+              const isActive = i === activeStageIdx;
+              return (
+                <React.Fragment key={stg || i}>
+                  <div style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: isActive ? '4px 11px' : '4px 6px',
+                    borderRadius: '999px',
+                    backgroundColor: isActive ? '#EAECE8' : 'transparent',
+                    border: isActive ? '1px solid var(--btn-sage)' : '1px solid transparent',
+                  }}>
+                    <div style={{
+                      width: '7px',
+                      height: '7px',
+                      borderRadius: '50%',
+                      backgroundColor: isActive || isDone ? 'var(--btn-sage)' : BORDER,
+                    }} />
+                    <span style={{
+                      fontSize: '12px',
+                      fontWeight: isActive ? 700 : isDone ? 600 : 500,
+                      color: isActive ? 'var(--btn-sage)' : isDone ? 'var(--main-heading)' : 'var(--text-muted)',
+                      fontFamily: 'var(--font-body)',
+                    }}>
+                      {stg}
+                    </span>
+                  </div>
+                  {i < stages.length - 1 && (
+                    <div style={{ width: '14px', height: '1px', backgroundColor: isDone ? 'var(--btn-sage)' : BORDER }} />
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {/* ── 2. MAIN WORKSPACE (Responsive Grid) ─────────────────────────────── */}
+      {/* ── 2. MAIN WORKSPACE (Centered 1100px Container) ─────────────────────── */}
+      <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '28px 32px 64px 32px' }}>
       <div style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
         gap: '20px',
-        paddingBottom: '48px',
         alignItems: 'stretch',
       }}>
 
@@ -1520,15 +1515,15 @@ export default function InterviewRoom() {
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{
-                  fontSize: '12px',
-                  fontWeight: 800,
+                <h3 style={{
+                  fontSize: '16px',
+                  fontWeight: 700,
                   color: 'var(--main-heading)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.5px',
+                  fontFamily: 'var(--font-heading)',
+                  margin: 0,
                 }}>
                   Your Response
-                </span>
+                </h3>
                 {aiStatus === 'listening' && !isPaused && (
                   <span style={{
                     display: 'inline-flex',
@@ -1701,6 +1696,7 @@ export default function InterviewRoom() {
             </div>
           )}
         </div>
+      </div>
       </div>
 
       {/* ── 3. COLLAPSIBLE FLOATING CALM ANCHOR ─────────────────────────────── */}

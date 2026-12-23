@@ -1005,40 +1005,30 @@ export default function InterviewRoom() {
 
   return (
     <div style={{
+      padding: '24px',
+      maxWidth: '1180px',
+      margin: '0 auto',
       display: 'flex',
       flexDirection: 'column',
-      minHeight: 'calc(100vh - 88px)',
-      background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.98) 0%, rgba(246, 240, 234, 0.95) 100%)',
+      gap: '20px',
       fontFamily: 'var(--font-body)',
     }}>
 
       {/* ── 1. INTERVIEW NAVIGATION BAR ─────────────────────────────────────── */}
-      <div style={{
-        background: 'rgba(252, 249, 246, 0.95)',
-        borderBottom: `1px solid ${BORDER}`,
-        padding: '10px 24px',
+      <div className="saas-card-spec" style={{
+        padding: '16px 22px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: '12px',
-        backdropFilter: 'blur(14px)',
       }}>
         {/* Interviewer Identity */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{
-            fontSize: '11px',
-            fontWeight: 800,
-            padding: '4px 10px',
-            borderRadius: '6px',
-            backgroundColor: 'var(--btn-sage)',
-            color: '#F7F3EE',
-            textTransform: 'uppercase',
-            letterSpacing: '0.6px',
-          }}>
+          <span className="pill-tag" style={{ textTransform: 'uppercase' }}>
             {String(trackId).replace(/_/g, ' ')}
           </span>
-          <span style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>
+          <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>
             {persona.name} ({persona.title})
           </span>
         </div>
@@ -1120,25 +1110,21 @@ export default function InterviewRoom() {
 
       {/* ── 2. MAIN WORKSPACE (Responsive Grid) ─────────────────────────────── */}
       <div style={{
-        flex: 1,
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
         gap: '20px',
-        padding: '20px 24px 68px 24px',
+        paddingBottom: '48px',
         alignItems: 'stretch',
       }}>
 
         {/* ── LEFT COLUMN: VOICE INTERVIEWER INTERFACE ── */}
-        <div style={{
-          borderRadius: '20px',
-          background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.98) 0%, rgba(246, 240, 234, 0.94) 100%)',
-          border: `1.5px solid ${BORDER}`,
-          boxShadow: 'var(--shadow-3d-card)',
+        <div className="saas-card-spec" style={{
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
           position: 'relative',
           minHeight: '480px',
+          padding: 0,
         }}>
           {/* Top Audio Status Bar */}
           <div style={{
@@ -1361,15 +1347,11 @@ export default function InterviewRoom() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
 
           {/* ── QUESTION CARD ── */}
-          <div style={{
-            background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.98) 0%, rgba(246, 240, 234, 0.94) 100%)',
-            border: `1.5px solid ${BORDER}`,
-            borderRadius: '18px',
-            padding: '18px 20px',
+          <div className="saas-card-spec" style={{
+            padding: '22px',
             display: 'flex',
             flexDirection: 'column',
             gap: '12px',
-            boxShadow: 'var(--shadow-3d-card)',
           }}>
             {/* Top Metadata Row */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
@@ -1529,15 +1511,11 @@ export default function InterviewRoom() {
           </div>
 
           {/* ── CANDIDATE RESPONSE & LIVE TRANSCRIPTION CARD ── */}
-          <div style={{
-            background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.98) 0%, rgba(246, 240, 234, 0.94) 100%)',
-            border: `1.5px solid ${BORDER}`,
-            borderRadius: '18px',
-            padding: '18px 20px',
+          <div className="saas-card-spec" style={{
+            padding: '22px',
             display: 'flex',
             flexDirection: 'column',
             gap: '12px',
-            boxShadow: 'var(--shadow-3d-card)',
             flex: 1,
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>

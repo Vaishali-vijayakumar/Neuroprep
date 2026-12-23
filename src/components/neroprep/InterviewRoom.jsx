@@ -9,6 +9,7 @@ import VideoFeed from './VideoFeed';
 import MonacoEditorPanel from './MonacoEditorPanel';
 import CircularVoiceVisualizer from './CircularVoiceVisualizer';
 import CalmAnchorFloating from './CalmAnchorFloating';
+import MotivationRelaxPanel from './MotivationRelaxPanel';
 
 import { VoiceEngine } from './engines/VoiceEngine';
 import { AudioAnalyser } from './engines/AudioAnalyser';
@@ -1691,6 +1692,9 @@ export default function InterviewRoom() {
               <MonacoEditorPanel language={config?.codingLang || 'javascript'} onCodeChange={(code) => setCurrentCode(code)} />
             </div>
           )}
+
+          {/* Side Motivation & Relaxation Support Card (Eyebrow, Eye & Expression Driven) */}
+          <MotivationRelaxPanel faceTelemetry={faceTelemetry} />
         </div>
       </div>
       </section>

@@ -43,6 +43,10 @@ export class EyeGazeMonitor {
 
     // Horizontal saccade / reading scan window
     this._xHistory = [];
+    // Rolling 30s repeated off-screen glance tracker (catches quick phone checks)
+    this._glanceEvents = [];
+    this._wasOffCenter = false;
+    this._lastGlanceStartMs = 0;
   }
 
   /**
@@ -109,15 +113,15 @@ export class EyeGazeMonitor {
     const dy = this._smoothY - this.baseY;
 
     // Determine gaze direction fusing head pose + 2D iris offset
-    // Tolerant thresholds so normal laptop screen viewing & camera eye contact stay 'center'
+    // Sensitive calibrated thresholds catch phone glances held below/beside laptop
     let gazeDirection = 'center';
     if (headPose !== 'forward') {
       gazeDirection = headPose;
     } else if (hasIris && this.isCalibrated) {
-      if (dx > 0.20)        gazeDirection = 'left';
-      else if (dx < -0.20)  gazeDirection = 'right';
-      else if (dy > 0.22)   gazeDirection = 'down';
-      else if (dy < -0.22)  gazeDirection = 'up';
+      if (dx > 0.14)        gazeDirection = 'left';
+      else if (dx < -0.14)  gazeDirection = 'right';
+      else if (dy > 0.14)   gazeDirection = 'down';
+      else if (dy < -0.16)  gazeDirection = 'up';
     }
 
     const isOffCenterNow = gazeDirection !== 'center';
@@ -126,19 +130,37 @@ export class EyeGazeMonitor {
 
   _currentState(gazeDirection, isOffCenterNow, now) {
     if (isOffCenterNow) {
-      if (this._awayStartMs === 0) this._awayStartMs = now;
+      if (this._awayStartMs === 0) {
+        this._awayStartMs = now;
+        this._lastGlanceStartMs = now;
+      }
+      this._wasOffCenter = true;
     } else {
+      // Count completed micro-glances (>= 1.0s off-screen) within rolling 30s window
+      if (this._wasOffCenter && this._lastGlanceStartMs > 0) {
+        const glanceDur = (now - this._lastGlanceStartMs) / 1000;
+        if (glanceDur >= 1.0) {
+          this._glanceEvents.push({ t: now, duration: glanceDur });
+        }
+      }
       this._awayStartMs = 0;
+      this._lastGlanceStartMs = 0;
+      this._wasOffCenter = false;
     }
+
+    // Prune glances older than 30 seconds
+    this._glanceEvents = this._glanceEvents.filter((g) => now - g.t <= 30000);
+    const activeGlanceBonus = (isOffCenterNow && this._awayStartMs > 0 && (now - this._awayStartMs) >= 1000) ? 1 : 0;
+    const repeatedGlanceCount = this._glanceEvents.length + activeGlanceBonus;
 
     const awaySeconds = this._awayStartMs > 0
       ? Number(((now - this._awayStartMs) / 1000).toFixed(1))
       : 0;
 
-    const isLookingAwayFromScreen = awaySeconds >= this.warnAfterSeconds;
+    const isLookingAwayFromScreen = awaySeconds >= this.warnAfterSeconds || repeatedGlanceCount >= 3;
 
     if (
-      awaySeconds >= this.violationAfterSeconds &&
+      (awaySeconds >= this.violationAfterSeconds || repeatedGlanceCount >= 4) &&
       now - this._lastViolationMs >= this.violationCooldownMs
     ) {
       this._lastViolationMs = now;
@@ -147,16 +169,29 @@ export class EyeGazeMonitor {
         timestamp: new Date(now).toISOString(),
         direction: gazeDirection,
         durationSeconds: awaySeconds,
-        reason: `Sustained off-screen gaze (${gazeDirection.toUpperCase()} for ${awaySeconds}s)`,
+        repeatedGlanceCount,
+        reason: repeatedGlanceCount >= 4
+          ? `Repeated off-screen glances (${repeatedGlanceCount} glances in 30s)`
+          : `Sustained off-screen gaze (${gazeDirection.toUpperCase()} for ${awaySeconds}s)`,
       });
     }
 
-    // Detect rapid horizontal eye scanning (reading external notes)
+    // Detect rapid horizontal eye scanning (reading phone / second monitor)
     let isScreenReadingScan = false;
-    if (this._xHistory.length >= 12) {
+    let scanReversals = 0;
+    if (this._xHistory.length >= 10) {
       const xs = this._xHistory.map((p) => p.x);
       const span = Math.max(...xs) - Math.min(...xs);
-      if (span > 0.22) isScreenReadingScan = true;
+      let prevDir = 0;
+      for (let i = 1; i < xs.length; i++) {
+        const diff = xs[i] - xs[i - 1];
+        if (Math.abs(diff) > 0.015) {
+          const dir = diff > 0 ? 1 : -1;
+          if (prevDir !== 0 && dir !== prevDir) scanReversals++;
+          prevDir = dir;
+        }
+      }
+      if (span > 0.14 && scanReversals >= 2) isScreenReadingScan = true;
     }
 
     return {
@@ -166,6 +201,8 @@ export class EyeGazeMonitor {
       isOffCenterNow,
       isLookingAwayFromScreen,
       gazeAwaySeconds: awaySeconds,
+      repeatedGlanceCount,
+      scanReversals,
       gazeViolations: this.gazeViolations,
       gazeIncidentLogs: this.incidentLogs,
       isScreenReadingScan,

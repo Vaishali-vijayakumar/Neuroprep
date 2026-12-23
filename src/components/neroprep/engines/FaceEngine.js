@@ -71,6 +71,10 @@ export class FaceEngine {
     this.lastFear    = 12;
     this.lastFStress = 14;
     this.lastEmotion = 'Calm';
+    this.lastEyebrowStrain = 0;
+    this.lastEyeStrain     = 0;
+    this.lastLipTension    = 0;
+    this._strainBase       = { browGap: null, browInner: null, ear: null, samples: 0 };
 
     // Timers
     this._hbTimer  = null;
@@ -140,7 +144,8 @@ export class FaceEngine {
           const pr = await this.phoneDetector.process(
             this.videoEl,
             this._isLookingDown,
-            this._isLookingSideward
+            this._isLookingSideward,
+            this._lastGazeResult
           );
           if (pr) { phoneRes = pr; this._lastPhoneResult = pr; }
         } catch (_) {}
@@ -197,11 +202,17 @@ export class FaceEngine {
         forcedSmileMask:      out?.forcedSmileMask        || false,
         emotionProbabilities: out?.emotionProbabilities   || {},
         actionUnits:          out?.actionUnits            || {},
+        eyebrowStrain:        this.lastEyebrowStrain,
+        eyeStrain:            this.lastEyeStrain,
+        lipTension:           this.lastLipTension,
+        stressTier:           (this.lastStress >= 62 || this.lastEyebrowStrain >= 65) ? 'elevated' : (this.lastStress >= 40 || this.lastEyebrowStrain >= 38 || this.lastEyeStrain >= 45) ? 'light' : 'steady',
         baselineCalibration:  baselineCal,
         rppgReady:            true,
         // Phone & Screen Scanning
         phoneReadingDetected: phoneRes.phoneDetected      || false,
         phoneObjectVisible:   phoneRes.phoneObjectVisible || false,
+        deviceConfidenceTier: phoneRes.deviceConfidenceTier || 'none',
+        repeatedGlanceCount:  phoneRes.repeatedGlanceCount || this._lastGazeResult.repeatedGlanceCount || 0,
         isScreenScanning:     phoneRes.isScreenScanning   || this._lastGazeResult.isScreenReadingScan || false,
         downwardSeconds:      phoneRes.downwardSeconds    || 0,
         isDownwardReading:    phoneRes.isDownwardReading  || false,
@@ -384,6 +395,42 @@ export class FaceEngine {
     if (Math.abs(dx) > 0.20)                      headPose = dx < 0 ? 'right' : 'left';
     else if (dy > 0.18 || vertRatio > 0.72)       headPose = 'down';
     else if (dy < -0.18 || vertRatio < 0.22)      headPose = 'up';
+
+    // ── Eyebrow Strain (AU4), Eye Strain / Squint (AU7) & Lip Tension (AU23/24) ──
+    try {
+      const rightEAR = Math.abs(lm[386].y - lm[374].y) / (Math.abs(lm[362].x - lm[263].x) + 1e-6);
+      const avgEAR = (leftEAR + rightEAR) / 2;
+      const browInner = Math.abs(lm[55].x - lm[285].x) / faceW;
+      const browGap = ((lm[159].y - lm[105].y) + (lm[386].y - lm[334].y)) / (2 * faceH);
+      const lipGap = Math.abs(lm[14].y - lm[13].y) / faceH;
+
+      // Personal baseline calibration over first ~20 forward-facing open-eye frames
+      if (this._strainBase.samples < 20 && headPose === 'forward' && eyeOpen) {
+        const n = this._strainBase.samples;
+        this._strainBase.browGap = n === 0 ? browGap : (this._strainBase.browGap * n + browGap) / (n + 1);
+        this._strainBase.browInner = n === 0 ? browInner : (this._strainBase.browInner * n + browInner) / (n + 1);
+        this._strainBase.ear = n === 0 ? avgEAR : (this._strainBase.ear * n + avgEAR) / (n + 1);
+        this._strainBase.samples = n + 1;
+      }
+
+      if (this._strainBase.browGap != null) {
+        const gapDrop = Math.max(0, (this._strainBase.browGap - browGap) / (this._strainBase.browGap + 1e-5));
+        const innerDrop = Math.max(0, (this._strainBase.browInner - browInner) / (this._strainBase.browInner + 1e-5));
+        const rawBrow = Math.min(100, Math.round((gapDrop * 0.55 + innerDrop * 0.45) * 420));
+        this.lastEyebrowStrain = Math.round(this.lastEyebrowStrain * 0.7 + rawBrow * 0.3);
+      }
+
+      if (eyeOpen && this._strainBase.ear != null) {
+        const earDrop = Math.max(0, (this._strainBase.ear - avgEAR) / (this._strainBase.ear + 1e-5));
+        const blinkBurst = this._blinkTimestamps.length > 22 ? Math.min(40, (this._blinkTimestamps.length - 22) * 3) : 0;
+        const rawEye = Math.min(100, Math.round(earDrop * 280 + blinkBurst));
+        this.lastEyeStrain = Math.round(this.lastEyeStrain * 0.7 + rawEye * 0.3);
+      }
+
+      // Lip compression when silent/closed
+      const rawLip = lipGap < 0.009 ? 58 : lipGap < 0.014 ? 32 : 12;
+      this.lastLipTension = Math.round(this.lastLipTension * 0.75 + rawLip * 0.25);
+    } catch (_) {}
 
     // 2D Iris + Head-Pose Gaze Monitor (catches off-screen eye movement even when head is still)
     const gazeRes = this.eyeGazeMonitor.process(lm, headPose, eyeOpen);

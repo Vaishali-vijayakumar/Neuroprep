@@ -225,8 +225,9 @@ export class PhoneDetector {
    * 1. The phone is physically seen in video (ML COCO-SSD / optical device confirmation), OR
    * 2. The user looks downward OR sideward continuously for 20 or more seconds.
    */
-  async process(videoEl, isLookingDown = false, isLookingSideward = false) {
+  async process(videoEl, isLookingDown = false, isLookingSideward = false, gazeState = null) {
     const now = Date.now();
+    this._latestGazeState = gazeState || {};
 
     // Support both boolean flags and option object
     let lookingDown = false;
@@ -327,24 +328,51 @@ export class PhoneDetector {
       }
     }
 
-    // ── 3. Strict Phone Detection Rule ──────────────────────────────────────
-    // Phone usage must be detected ONLY if:
-    // (A) The phone is seen in video (phoneObjectVisible)
-    const phoneDetected = this.phoneObjectVisible;
-    const isScreenScanning = this.phoneObjectVisible;
+    // ── 3. Behavioral Confidence Tiers (Eye Movement + Device Detection) ────
+    const activeGaze = this._latestGazeState || {};
+    const irisAwaySec = activeGaze.gazeAwaySeconds || 0;
+    const repeatedGlances = activeGaze.repeatedGlanceCount || 0;
+    const irisReadingScan = Boolean(activeGaze.isScreenReadingScan);
+    const effectiveAwaySec = Math.max(this.awayElapsedSeconds, irisAwaySec);
+
+    const isBehavioralHigh =
+      repeatedGlances >= 4 ||
+      effectiveAwaySec >= 8 ||
+      (irisReadingScan && effectiveAwaySec >= 2.5);
+
+    const isBehavioralAdvisory =
+      !isBehavioralHigh &&
+      (repeatedGlances >= 2 || irisReadingScan || effectiveAwaySec >= 3.5);
+
+    const phoneDetected = this.phoneObjectVisible || isBehavioralHigh;
+    const isScreenScanning = this.phoneObjectVisible || irisReadingScan;
+    const deviceConfidenceTier = phoneDetected
+      ? 'high'
+      : isBehavioralAdvisory
+      ? 'advisory'
+      : 'none';
 
     let reason    = '';
     let alertType = 'none';
 
-    if (this.phoneObjectVisible && isAwayProlonged) {
-      reason = `Phone usage detected: Phone visible in camera + continuous ${this.awayDirection} gaze (${this.awayElapsedSeconds}s)`;
+    if (this.phoneObjectVisible && effectiveAwaySec >= 3) {
+      reason = `Phone usage detected: Phone visible + ${this.awayDirection} gaze (${effectiveAwaySec.toFixed(1)}s)`;
       alertType = 'phone_in_camera_and_away';
     } else if (this.phoneObjectVisible) {
-      reason = 'Mobile phone detected in camera video feed';
+      reason = 'Mobile device detected in camera view';
       alertType = 'phone_in_camera';
-    } else if (isAwayProlonged) {
-      reason = `Continuous ${this.awayDirection} gaze for ${this.awayElapsedSeconds}s (≥20s threshold) — Distraction detected`;
+    } else if (repeatedGlances >= 4) {
+      reason = `Repeated off-screen glances detected (${repeatedGlances} glances in 30s)`;
+      alertType = 'repeated_glances';
+    } else if (irisReadingScan && effectiveAwaySec >= 2.5) {
+      reason = 'Off-screen reading scan pattern detected';
+      alertType = 'reading_scan';
+    } else if (effectiveAwaySec >= 8) {
+      reason = `Sustained off-screen gaze (${effectiveAwaySec.toFixed(1)}s)`;
       alertType = 'prolonged_away_gaze';
+    } else if (isBehavioralAdvisory) {
+      reason = 'Occasional off-screen gaze — please keep focus near the screen';
+      alertType = 'advisory_gaze';
     }
 
     // ── 4. Alert Dispatching & Debounce ─────────────────────────────────────
@@ -413,15 +441,17 @@ export class PhoneDetector {
       phoneReadingDetected:  phoneDetected,
       phoneObjectVisible:    this.phoneObjectVisible,
       isScreenScanning,
-      downwardSeconds:       this.awayElapsedSeconds,
-      awaySeconds:           this.awayElapsedSeconds,
+      deviceConfidenceTier,
+      repeatedGlanceCount:   repeatedGlances,
+      downwardSeconds:       effectiveAwaySec,
+      awaySeconds:           effectiveAwaySec,
       awayDirection:         this.awayDirection,
-      isDownwardReading:     isAwayProlonged,
-      isDownwardProlonged:   isAwayProlonged,
-      isAwayProlonged,
+      isDownwardReading:     isAwayProlonged || isBehavioralHigh,
+      isDownwardProlonged:   isAwayProlonged || isBehavioralHigh,
+      isAwayProlonged:       isAwayProlonged || isBehavioralHigh,
       reason,
       phoneAlerts:           this.phoneAlertCount,
-      confidence:            this.currentScore,
+      confidence:            this.currentScore || (isBehavioralHigh ? 78 : isBehavioralAdvisory ? 45 : 0),
       bbox:                  this.currentBbox,
       distractionScore,
       incidentLogs:          this.incidentLogs,

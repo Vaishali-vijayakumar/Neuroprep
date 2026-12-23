@@ -14,7 +14,6 @@ import StressRecovery from './components/StressRecovery';
 import NeroprepEngine from './components/neroprep/NeroprepEngine';
 import Gamification from './components/Gamification';
 import DailyChallengeArena from './components/DailyChallengeArena';
-import Reports from './components/Reports';
 import NeuroSpeakLab from './components/neurospeak/NeuroSpeakLab';
 import PlacementRoadmap from './components/PlacementRoadmap';
 import PuzzlesAndSheets from './components/PuzzlesAndSheets';
@@ -588,17 +587,6 @@ export default function App() {
 
         {activeTab === 'neurospeak' && (
           <NeuroSpeakLab userProfile={profile} setActiveTab={setActiveTab} />
-        )}
-
-        {activeTab === 'reports' && (
-          <Reports 
-            profile={profile} 
-            moodState={moodState} 
-            interviewState={interviewState} 
-            codingState={codingState} 
-            aptitudeState={aptitudeState}
-            setActiveTab={setActiveTab} 
-          />
         )}
 
         {(activeTab === 'placer-rag' || activeTab === 'resources') && (

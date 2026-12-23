@@ -45,6 +45,8 @@ async def start_interview(req: StartSessionRequest):
     )
 
     interview_memory.append_message(session_id, "ai", greeting)
+    user_key = str(config.get("userEmail") or config.get("email") or "global").lower()
+    ai_brain.record_persistent_asked_question(greeting, user_key=user_key)
 
     return StartSessionResponse(session_id=session_id, greeting=greeting)
 

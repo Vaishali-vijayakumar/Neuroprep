@@ -103,9 +103,14 @@ async def _generate_and_gate(
         )
 
         new_concepts = [blueprint.get("concept", "")]
+        user_key = str(config.get("userEmail") or config.get("email") or "global").lower()
+        past_asked = ai_brain.load_persistent_asked_questions(user_key)
+        combined_records = list(question_records or []) + [
+            {"question_text": pq, "concept": ""} for pq in past_asked[-40:]
+        ]
         accepted, reason, embedding = similarity_gate.check(
             new_question=question,
-            question_records=question_records,
+            question_records=combined_records,
             concept_counts=concept_counts,
             new_concepts=new_concepts,
         )
@@ -300,6 +305,8 @@ async def interview_websocket(websocket: WebSocket, session_id: str):
                     # ═══════════════════════════════════════════════════════════════
                     try:
                         interview_memory.append_message(session_id, "ai", next_q)
+                        user_key = str(config.get("userEmail") or config.get("email") or "global").lower()
+                        ai_brain.record_persistent_asked_question(next_q, user_key=user_key)
                         interview_memory.record_question_metadata(session_id, {
                             "turn_number":         total_turns,
                             "question_text":       next_q,

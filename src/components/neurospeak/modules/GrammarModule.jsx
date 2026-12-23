@@ -20,10 +20,25 @@ export default function GrammarModule({ userEmail, track, onBack, onComplete }) 
   }, [stage]);
 
   const startQuiz = () => {
+    const storageKey = `neurospeak_asked_grammar_v1_${(userEmail || 'guest').toLowerCase()}`;
+    let previouslyAsked = [];
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) previouslyAsked = JSON.parse(raw) || [];
+    } catch (_) {}
+
     const pool = difficulty === 'All'
       ? GRAMMAR_QUESTIONS
       : GRAMMAR_QUESTIONS.filter((q) => q.difficulty === difficulty);
-    const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 8);
+    const unseen = pool.filter((q) => !previouslyAsked.includes(q.id));
+    const source = unseen.length > 0 ? unseen : pool;
+    const shuffled = [...source].sort(() => Math.random() - 0.5).slice(0, 8);
+
+    try {
+      const updated = Array.from(new Set([...previouslyAsked, ...shuffled.map((q) => q.id)]));
+      localStorage.setItem(storageKey, JSON.stringify(updated));
+    } catch (_) {}
+
     setQuestions(shuffled);
     setCurrentIdx(0);
     setSelected(null);

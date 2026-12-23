@@ -5,6 +5,7 @@
  */
 
 import QUESTION_BANK from '../../../data/adaptiveQuestionBank1400.json';
+import { REAL_PLACEMENT_QUESTIONS } from '../../../data/realPlacementQuestions';
 import { getTrackConfig } from '../../../data/interviewTracksData';
 import { DSA_CATEGORIES } from '../../../data/dsaPatternsData';
 import { SYSTEM_DESIGN_PROBLEMS } from '../../../data/systemDesignProblemsData';
@@ -24,17 +25,50 @@ export class AIQuestionEngine {
 
     this.trackConfig = getTrackConfig(this.trackId);
 
-    // Adaptive difficulty: 'Easy' | 'Medium' | 'Hard'
-    this.currentDifficulty = this.config.difficulty === 'Easy' ? 'Easy' : (this.config.difficulty === 'Hard' ? 'Hard' : 'Medium');
+    // Adaptive difficulty: 'Easy' | 'Medium' | 'Hard' (supports Beginner/Intermediate/Advanced/Expert)
+    const rawDiff = String(this.config.difficulty || 'Intermediate').toLowerCase();
+    this.requestedLevel = this.config.difficulty || 'Intermediate';
+    this.currentDifficulty =
+      (rawDiff.includes('beginner') || rawDiff.includes('easy')) ? 'Easy' :
+      (rawDiff.includes('advanced') || rawDiff.includes('expert') || rawDiff.includes('hard')) ? 'Hard' :
+      'Medium';
     this.consecutiveStrong = 0;
     this.consecutiveWeak = 0;
 
-    this.askedQuestions = new Set();
+    this._historyStorageKey = `neuroprep_asked_questions_v1_${String(this.config.userEmail || 'default').toLowerCase()}`;
+    this.askedQuestions = this._loadPersistentAskedQuestions();
     this.memory = []; // [{ question, answer, score, rubricScores, timestamp }]
     this.askedIndex = 0;
 
     // Load and synthesize question pool from 1400 bank + user configuration
     this.questionPool = this._buildQuestionPool(this.config);
+  }
+
+  _loadPersistentAskedQuestions() {
+    const set = new Set();
+    try {
+      const raw = localStorage.getItem(this._historyStorageKey);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          arr.forEach((item) => { if (item) set.add(item); });
+        }
+      }
+    } catch (_) {}
+    return set;
+  }
+
+  _persistAskedQuestion(id, questionText) {
+    try {
+      if (id) this.askedQuestions.add(id);
+      if (questionText) this.askedQuestions.add(questionText);
+      const raw = localStorage.getItem(this._historyStorageKey);
+      const arr = raw ? JSON.parse(raw) : [];
+      const next = Array.isArray(arr) ? arr : [];
+      if (id && !next.includes(id)) next.push(id);
+      if (questionText && !next.includes(questionText)) next.push(questionText);
+      localStorage.setItem(this._historyStorageKey, JSON.stringify(next.slice(-500)));
+    } catch (_) {}
   }
 
   /**
@@ -79,7 +113,13 @@ export class AIQuestionEngine {
 
     const trackKey = this.trackId;
     const bankEntry = QUESTION_BANK[trackKey] || QUESTION_BANK['hr'] || { questions: [] };
-    let rawBank = [...(bankEntry.questions || [])];
+    const realSeed = REAL_PLACEMENT_QUESTIONS[trackKey] || REAL_PLACEMENT_QUESTIONS['tech'] || [];
+    const nonDefinitionBank = (bankEntry.questions || []).filter((q) => {
+      const txt = (q.question || '').trim();
+      const isSimpleDef = /^(what is|define|what are|state the definition of)\b/i.test(txt) && txt.length < 75;
+      return !isSimpleDef;
+    });
+    let rawBank = [...realSeed, ...(nonDefinitionBank.length >= 5 ? nonDefinitionBank : (bankEntry.questions || []))];
 
     // Filter & prioritize HR questions based on user's chosen HR practice topic
     if (this.trackId === 'hr') {
@@ -314,8 +354,7 @@ export class AIQuestionEngine {
     }
 
     if (selected) {
-      this.askedQuestions.add(selected.id);
-      this.askedQuestions.add(selected.question);
+      this._persistAskedQuestion(selected.id, selected.question);
       this.askedIndex++;
 
       // Store current question metadata
@@ -327,8 +366,9 @@ export class AIQuestionEngine {
         evaluationGuide: selected.evaluationGuide || 'Use category-specific scoring and observable evidence.',
       };
 
-      // Personalize question if company / role / topic is set
+      // Personalize question with role, company, and level-specific technical depth
       const formattedQ = this._personalizeQuestion(selected.question, this.config);
+      this._persistAskedQuestion(null, formattedQ);
       this.currentQ = formattedQ;
       return formattedQ;
     }
@@ -378,6 +418,21 @@ export class AIQuestionEngine {
       result = result
         .replace(/\b(at your previous job|in your previous company|at your last job|in your past workplace)\b/gi, 'in your college projects or academic teams')
         .replace(/\b(with previous colleagues|with your team at work)\b/gi, 'with your project teammates or classmates');
+    }
+
+    // 4. Add level-appropriate technical depth for technical tracks
+    const isTechnicalTrack = !['hr', 'behavioral', 'communication', 'gd'].includes(this.trackId);
+    if (isTechnicalTrack && result.length < 180) {
+      const lvl = String(this.requestedLevel || this.currentDifficulty || '').toLowerCase();
+      if (lvl.includes('expert')) {
+        result += ' Walk through the internal mechanics, concurrency or memory-layout implications, production failure modes, and exact complexity or SLA trade-offs.';
+      } else if (lvl.includes('advanced') || lvl.includes('hard')) {
+        result += ' Explain the underlying implementation mechanics, edge cases under concurrent or high-load conditions, and the key design trade-offs.';
+      } else if (lvl.includes('intermediate') || lvl.includes('medium')) {
+        result += ' Include how you would implement or debug this in practice, along with key edge cases and time/space complexity.';
+      } else if (lvl.includes('beginner') || lvl.includes('easy')) {
+        result += ' Explain the core concept clearly and illustrate it with a practical example from a project.';
+      }
     }
 
     return result;

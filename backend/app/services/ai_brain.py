@@ -24,6 +24,46 @@ load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "../../.env"))
 
 logger = logging.getLogger(__name__)
 
+_ASKED_HISTORY_PATH = os.path.join(os.path.dirname(__file__), "../../.asked_questions_history.json")
+
+
+def _normalize_q_key(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+
+
+def load_persistent_asked_questions(user_key: str = "global") -> list[str]:
+    """Load previously asked questions across all past sessions so they are never repeated."""
+    try:
+        if os.path.exists(_ASKED_HISTORY_PATH):
+            with open(_ASKED_HISTORY_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return list(data.get((user_key or "global").lower(), []))
+    except Exception as e:
+        logger.warning(f"[AskedHistory] Load notice: {e}")
+    return []
+
+
+def record_persistent_asked_question(question_text: str, user_key: str = "global"):
+    """Persist a newly asked question so future sessions never repeat it."""
+    q = (question_text or "").strip()
+    if not q:
+        return
+    try:
+        data = {}
+        if os.path.exists(_ASKED_HISTORY_PATH):
+            with open(_ASKED_HISTORY_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        k = (user_key or "global").lower()
+        existing = data.get(k, [])
+        norm_q = _normalize_q_key(q)
+        if not any(_normalize_q_key(x) == norm_q for x in existing):
+            existing.append(q)
+        data[k] = existing[-300:]
+        with open(_ASKED_HISTORY_PATH, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+    except Exception as e:
+        logger.warning(f"[AskedHistory] Save notice: {e}")
+
 # ── API Keys ───────────────────────────────────────────────────────────────────
 _GEMINI_API_KEY    = os.getenv("GEMINI_API_KEY", "")
 _GROQ_API_KEY      = os.getenv("GROQ_API_KEY", "")
@@ -796,10 +836,13 @@ def _build_prompt(
         )
 
     # ── Curated Question Bank Seed (adaptiveQuestionBank1400.json / CSV) ──────
+    user_history_key = str(config.get("userEmail") or config.get("email") or "global").lower()
+    persistent_asked = load_persistent_asked_questions(user_history_key)
     bank_seed_block = ""
     try:
         from app.knowledge.question_bank_loader import get_bank_question
         asked_set = {r.get("question_text", "") for r in (question_records or []) if r.get("question_text")}
+        asked_set.update(persistent_asked)
         seed_q = get_bank_question(track, difficulty=difficulty, asked_questions=asked_set, config=config)
         if seed_q and seed_q.get("question"):
             bank_seed_block = (
@@ -810,6 +853,37 @@ def _build_prompt(
                 bank_seed_block += f"\nEvaluation Guide: {seed_q['evaluationGuide']}"
     except Exception:
         pass
+
+    # ── Level-Aware Technical Depth Directive ──────────────────────────────────
+    diff_lower = str(difficulty or "Intermediate").lower()
+    if "beginner" in diff_lower or "easy" in diff_lower:
+        depth_directive = (
+            "[DIFFICULTY DEPTH: BEGINNER / FOUNDATIONAL]\n"
+            "- Ask clear, well-structured foundational questions testing core definitions, mental models, and practical project usage.\n"
+            "- Include concrete context (e.g., how a concept applies in a web app, database, or college project) without overwhelming edge-case jargon."
+        )
+    elif "expert" in diff_lower:
+        depth_directive = (
+            "[DIFFICULTY DEPTH: EXPERT / PRINCIPAL LEVEL]\n"
+            "- Ask deep, multi-faceted technical questions probing internal runtime/kernel/database mechanics, distributed consensus/consistency guarantees, concurrency race conditions, memory/cache-line or index B-tree internals, and strict SLA/failure trade-offs.\n"
+            "- Include specific quantitative constraints (e.g., throughput, p99 latency, failure domain, or memory budget) and demand exact reasoning."
+        )
+    elif "advanced" in diff_lower or "hard" in diff_lower:
+        depth_directive = (
+            "[DIFFICULTY DEPTH: ADVANCED / SENIOR LEVEL]\n"
+            "- Ask detailed technical questions probing internal architecture, concurrency/synchronization, database indexing/locking, network/protocol edge cases, and production failure scenarios.\n"
+            "- Require the candidate to justify trade-offs, Big-O complexity, and failure mitigation rather than surface-level definitions."
+        )
+    elif "adaptive" in diff_lower:
+        depth_directive = (
+            "[DIFFICULTY DEPTH: ADAPTIVE AI]\n"
+            "- Dynamically calibrate technical depth: escalate to internal mechanics, edge cases, and production trade-offs when the candidate answers strongly, and scaffold with concrete sub-questions if they struggle."
+        )
+    else:
+        depth_directive = (
+            "[DIFFICULTY DEPTH: INTERMEDIATE]\n"
+            "- Ask detailed, practical technical questions covering implementation mechanics, edge cases, error handling, time/space complexity, and real-world trade-offs."
+        )
 
     # ── Blueprint Directive Block ──────────────────────────────────────────────
     blueprint_block = ""
@@ -863,6 +937,15 @@ def _build_prompt(
                 "\n" + "=" * 75 +
                 "\nYou MUST select a DIFFERENT concept OR advance to the NEXT cognitive dimension."
             )
+
+    if persistent_asked:
+        past_lines = [f"  - {q[:140]}" for q in persistent_asked[-25:]]
+        coverage_block += (
+            "\n\n=== QUESTIONS ALREADY ASKED IN PAST SESSIONS (NEVER REPEAT IN FUTURE) ==="
+            "\n" + "\n".join(past_lines) +
+            "\n" + "=" * 75 +
+            "\nDo NOT repeat or closely rephrase any of these previously asked questions."
+        )
 
     # --- Build a rich USER PROFILE block from all config fields ---
     profile_parts = []
@@ -940,6 +1023,7 @@ Do NOT invent experience the candidate has not mentioned.
 Evaluation Metrics: [{metrics}]
 
 Current Phase: {phase}
+{depth_directive}
 {pacing_modifier}
 {adaptive_memory}
 {blueprint_block}
@@ -949,7 +1033,8 @@ Current Phase: {phase}
 
 === CONVERSATIONAL MICRO-BEHAVIORS (CRITICAL) ===
 - Start with a natural 2-4 word conversational bridge or acknowledgment based on what the candidate just said (e.g. "Fair point.", "Got it, that makes sense.", "Interesting trade-off.", "Understood.") before delivering the question.
-- Keep the entire response to 1-2 punchy sentences maximum. NEVER write a paragraph-long question.
+- NEVER ask simple textbook definition questions (e.g. "What is polymorphism?", "Define ACID", "What is a deadlock?", "What is normalization?"). ALWAYS frame questions around real-world production scenarios, debugging, architectural trade-offs, concurrency anomalies, query/code optimization, or concrete workplace decisions.
+- Make technical questions detailed and specific to the chosen difficulty level (2-3 crisp, substantive sentences with concrete technical constraints, internals, or edge cases where appropriate).
 - NEVER use robotic boilerplate like 'Thank you for that response. Now moving to question 3' or 'According to our rubric'. Talk like a sharp, real-world human interviewer in a live tech interview room.
 - Ask exactly ONE clear, focused question at a time.
 - Generate follow-ups ONLY based on the candidate's actual previous answer."""
@@ -1627,6 +1712,9 @@ _FALLBACK_Q = {
 def _fallback_question(config, q_count, stress, is_first, asked_questions=None):
     track = str(config.get("trackId", "default")).lower()
     qs    = _FALLBACK_Q.get(track, _FALLBACK_Q["default"])
+    user_key = str(config.get("userEmail") or config.get("email") or "global").lower()
+    merged_asked = set(asked_questions or [])
+    merged_asked.update(load_persistent_asked_questions(user_key))
 
     # Prefer curated question from the 1,400-question JSON/CSV bank
     bank_q = None
@@ -1635,13 +1723,15 @@ def _fallback_question(config, q_count, stress, is_first, asked_questions=None):
         bank_q = get_bank_question(
             track_id=track,
             difficulty=config.get("difficulty"),
-            asked_questions=asked_questions,
+            asked_questions=merged_asked,
             config=config,
         )
     except Exception:
         bank_q = None
 
-    chosen_q = bank_q["question"] if (bank_q and bank_q.get("question")) else qs[q_count % len(qs)]
+    unasked_fallback = [q for q in qs if q not in merged_asked]
+    fallback_pool = unasked_fallback if unasked_fallback else qs
+    chosen_q = bank_q["question"] if (bank_q and bank_q.get("question")) else fallback_pool[q_count % len(fallback_pool)]
 
     if is_first:
         p = config.get("personality", "professional")

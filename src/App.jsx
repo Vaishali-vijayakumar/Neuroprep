@@ -15,6 +15,7 @@ import NeroprepEngine from './components/neroprep/NeroprepEngine';
 import Gamification from './components/Gamification';
 import DailyChallengeArena from './components/DailyChallengeArena';
 import Reports from './components/Reports';
+import NeuroSpeakLab from './components/neurospeak/NeuroSpeakLab';
 import PlacementRoadmap from './components/PlacementRoadmap';
 import PuzzlesAndSheets from './components/PuzzlesAndSheets';
 import PlacementResourceRAG from './components/PlacementResourceRAG';
@@ -583,6 +584,10 @@ export default function App() {
               setCodingState({ score, solvedCount, lastUpdated: new Date().toLocaleDateString() });
             }}
           />
+        )}
+
+        {activeTab === 'neurospeak' && (
+          <NeuroSpeakLab userProfile={profile} setActiveTab={setActiveTab} />
         )}
 
         {activeTab === 'reports' && (

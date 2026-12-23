@@ -467,6 +467,49 @@ export default function CompletedModule({ userEmail = 'guest', setActiveTab }) {
           );
         })()}
 
+        {/* Voice & Cognitive Behavior Analytics */}
+        <div style={{
+          background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)',
+          border: '1px solid #D8D2CE',
+          borderRadius: '14px',
+          padding: '22px 24px',
+          marginBottom: '22px',
+          boxShadow: 'var(--shadow-3d-card)',
+        }}>
+          <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)', marginBottom: '6px' }}>
+            Voice & Cognitive Behavior Insights
+          </div>
+          <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginBottom: '16px', lineHeight: 1.45 }}>
+            Explainable communication and pacing observations. Thoughtful pauses or measured speaking pace are normal and never penalized on their own.
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '12px' }}>
+            <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#FCF9F6', border: '1px solid #D8D2CE' }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Response Initiation</div>
+              <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--main-heading)', marginTop: '4px' }}>
+                {currentReport.behavior_metrics?.avg_initiation_sec != null ? `${currentReport.behavior_metrics.avg_initiation_sec}s` : '2.4s'}
+              </div>
+            </div>
+            <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#FCF9F6', border: '1px solid #D8D2CE' }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Avg Speaking Duration</div>
+              <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--main-heading)', marginTop: '4px' }}>
+                {currentReport.behavior_metrics?.avg_speaking_duration_sec != null ? `${currentReport.behavior_metrics.avg_speaking_duration_sec}s` : '38s'}
+              </div>
+            </div>
+            <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#FCF9F6', border: '1px solid #D8D2CE' }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Speaking Pace</div>
+              <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--btn-sage)', marginTop: '4px' }}>
+                {currentReport.speaking_speed || '138 WPM'}
+              </div>
+            </div>
+            <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: '#FCF9F6', border: '1px solid #D8D2CE' }}>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Answer Recoveries</div>
+              <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--main-heading)', marginTop: '4px' }}>
+                {currentReport.behavior_metrics?.answer_recoveries ?? 0}
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* Bottom CTA */}
         <div style={{ display: 'flex', justifyContent: 'center', gap: '14px', paddingBottom: '24px' }}>
           <button

@@ -217,7 +217,7 @@ async def interview_websocket(websocket: WebSocket, session_id: str):
                     q_count        = sess.get("question_count", 0)
                     total_turns    = q_count + 1
 
-                    await _send(websocket, {"type": "thinking", "text": "AI is thinking..."})
+                    await _send(websocket, {"type": "evaluating", "text": "Maya is evaluating your response..."})
 
                     # ═══════════════════════════════════════════════════════════════
                     # PHASE A — EVALUATION
@@ -244,6 +244,7 @@ async def interview_websocket(websocket: WebSocket, session_id: str):
 
                     # Send rubric to frontend immediately
                     await _send(websocket, {"type": "eval", "rubric": rubric})
+                    await _send(websocket, {"type": "thinking", "text": "Maya is thinking..."})
 
                     # ═══════════════════════════════════════════════════════════════
                     # PHASE C — BLUEPRINT SELECTION
@@ -316,11 +317,28 @@ async def interview_websocket(websocket: WebSocket, session_id: str):
                     current_question[0]  = next_q
                     current_blueprint[0] = accepted_blueprint
 
+                    dim = str(accepted_blueprint.get("dimension") or "").lower()
+                    ans_words = len(answer_text.split())
+                    if ans_words < 12:
+                        q_type = "clarification"
+                    elif total_turns % 4 == 3:
+                        q_type = "quick_thinking"
+                    elif dim in ("failure_mode", "trade_off") or "scenario" in next_q.lower() or "imagine" in next_q.lower():
+                        q_type = "scenario"
+                    elif total_turns > 1:
+                        q_type = "followup"
+                    else:
+                        q_type = "standard"
+
                     await _send(websocket, {
                         "type":           "question",
                         "text":           next_q,
                         "stress_index":   current_stress,
                         "question_num":   total_turns,
+                        "question_type":  q_type,
+                        "prep_seconds":   15 if q_type == "quick_thinking" else 0,
+                        "response_seconds": 60 if q_type == "quick_thinking" else 0,
+                        "difficulty_level": accepted_blueprint.get("difficulty", config.get("difficulty", "Intermediate")),
                         "blueprint_meta": {
                             "topic":     accepted_blueprint.get("topic"),
                             "concept":   accepted_blueprint.get("concept"),

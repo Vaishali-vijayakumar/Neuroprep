@@ -30,6 +30,7 @@ from app.routers import vent_rag as vent_router  # Voice & Text Recovery RAG Eng
 from app.routers import pivot as pivot_router        # Rebuilt Pivot RAG Engine
 from app.routers import admin as admin_router        # Protected Admin RBAC Router
 from app.routers import avatar as avatar_router      # Photorealistic HF Avatar Router
+from app.routers import neurospeak as neurospeak_router  # NeuroSpeak Communication Lab
 
 # ── Environment & Production Debug Settings ────────────────────────────────────
 ENVIRONMENT = os.getenv("ENVIRONMENT", "production").lower()
@@ -82,6 +83,7 @@ app.include_router(vent_router.router,     prefix="/api/vent")  # Voice & Text R
 app.include_router(pivot_router.router)                         # Rebuilt Pivot RAG (/api/pivot/chat)
 app.include_router(admin_router.router,    prefix="/api/admin") # Protected Admin RBAC Router
 app.include_router(avatar_router.router,   prefix="/api/avatar") # Photorealistic HF Avatar Router
+app.include_router(neurospeak_router.router, prefix="/api/neurospeak") # NeuroSpeak Communication Lab
 app.include_router(stress_router.router)    # Spatiotemporal & rPPG Stress API
 app.include_router(ws_interview.router)   # WebSocket at /ws/{session_id}
 app.include_router(ws_audio.router)       # Audio pipeline at /ws/audio/{session_id}

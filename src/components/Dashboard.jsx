@@ -789,7 +789,7 @@ export default function Dashboard({
         />
       </section>
 
-      {/* 5. PERSONALIZED PLACEMENT ANALYTICS & PROGRESS REPORT */}
+      {/* 5. NEUROSPEAK — IT PLACEMENT COMMUNICATION LAB */}
       <section style={{ marginBottom: '36px' }}>
         <div className="saas-card-spec" style={{ padding: '32px' }}>
           
@@ -798,144 +798,83 @@ export default function Dashboard({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
                 <span className="pill-tag">
-                  Personalized Performance Audit
+                  IT Placement Communication Lab
                 </span>
               </div>
               <h3 style={{ fontSize: '20px', fontWeight: 800, color: 'var(--secondary-heading)', margin: 0 }}>
-                Personalized Placement Analytics & Progress Report
+                NeuroSpeak — Communication & Workplace Readiness
               </h3>
+              <p style={{ fontSize: '13.5px', color: 'var(--body-text)', margin: '6px 0 0 0' }}>
+                Build the communication skills required to succeed in IT placement assessments, HR interviews and corporate environments.
+              </p>
             </div>
 
             <button 
-              onClick={() => setActiveTab('reports')} 
+              onClick={() => setActiveTab('neurospeak')} 
               className="btn-primary-spec" 
-              style={{ fontSize: '13px', padding: '9px 20px', display: 'flex', alignItems: 'center', gap: '6px' }}
+              style={{ fontSize: '13px', padding: '10px 22px', display: 'flex', alignItems: 'center', gap: '6px' }}
             >
-              Open Full Reports
+              Open NeuroSpeak Lab
             </button>
           </div>
 
-          {/* 3 Personalized Multi-Module Cards */}
+          {/* 3 NeuroSpeak Pillar Cards */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginBottom: '20px' }}>
             
-            {/* Card 1: 99 DSA Patterns Mastery */}
             <div className="saas-card-spec" style={{ padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                    99 DSA Patterns Mastery
-                  </span>
-                  <span style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    color: ((codingState.score || 0) >= (prevReport?.codingScore || 0)) ? '#68705F' : '#9A6854',
-                    backgroundColor: '#FCF9F6',
-                    border: '1px solid #D8D2CE',
-                    padding: '2px 8px',
-                    borderRadius: '6px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '3px'
-                  }}>
-                    {((codingState.score || 0) >= (prevReport?.codingScore || 0)) ? (
-                      <TrendingUp size={12} />
-                    ) : (
-                      <TrendingDown size={12} />
-                    )}
-                    {prevReport ? `${(codingState.score || 0) - (prevReport.codingScore || 0) >= 0 ? '+' : ''}${(codingState.score || 0) - (prevReport.codingScore || 0)}% vs prev` : 'Baseline'}
-                  </span>
-                </div>
-
-                <p style={{ fontSize: '26px', fontWeight: 800, color: 'var(--main-heading)', margin: '4px 0' }}>
-                  {codingState.score || 0}% <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)' }}>Competency</span>
+                <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Modules 01–03 • Spoken & Verbal Core
+                </span>
+                <p style={{ fontSize: '18px', fontWeight: 800, color: 'var(--main-heading)', margin: '8px 0 6px 0' }}>
+                  Reading, Listen & Repeat, Grammar
                 </p>
-                <p style={{ fontSize: '12px', color: 'var(--body-text)', margin: 0 }}>
-                  <strong>{codingState.solvedCount || 0} Problems Solved</strong> across 16 algorithmic pattern categories.
+                <p style={{ fontSize: '12.5px', color: 'var(--body-text)', margin: 0, lineHeight: 1.5 }}>
+                  Practice passage reading, verbatim sentence repetition, and 12 placement grammar & corporate phrasing patterns.
                 </p>
               </div>
-
-              <div style={{ marginTop: '14px', borderTop: '1px solid #D8D2CE', paddingTop: '10px', fontSize: '11px', color: 'var(--secondary-olive)', fontWeight: 600 }}>
-                High-Frequency: Two Pointers, Sliding Window, Tree BFS/DFS
+              <div style={{ marginTop: '14px', borderTop: '1px solid #D8D2CE', paddingTop: '10px', fontSize: '11.5px', color: 'var(--btn-sage)', fontWeight: 700 }}>
+                Tracks: TCS, Infosys, Wipro, Cognizant, Accenture
               </div>
             </div>
 
-            {/* Card 2: AI Mock Interview & Speech Telemetry */}
             <div className="saas-card-spec" style={{ padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                    AI Mock Interview & Speech
-                  </span>
-                  <span style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    color: ((interviewState.lastScore || 0) >= (prevReport?.interviewScore || 0)) ? '#68705F' : '#9A6854',
-                    backgroundColor: '#FCF9F6',
-                    border: '1px solid #D8D2CE',
-                    padding: '2px 8px',
-                    borderRadius: '6px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '3px'
-                  }}>
-                    {((interviewState.lastScore || 0) >= (prevReport?.interviewScore || 0)) ? (
-                      <TrendingUp size={12} />
-                    ) : (
-                      <TrendingDown size={12} />
-                    )}
-                    {prevReport ? `${(interviewState.lastScore || 0) - (prevReport.interviewScore || 0) >= 0 ? '+' : ''}${(interviewState.lastScore || 0) - (prevReport.interviewScore || 0)}% vs prev` : 'Baseline'}
-                  </span>
-                </div>
-
-                <p style={{ fontSize: '26px', fontWeight: 800, color: 'var(--main-heading)', margin: '4px 0' }}>
-                  {interviewState.lastScore || 0}% <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)' }}>Interview Score</span>
+                <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Modules 04–06 • Workplace & GD
+                </span>
+                <p style={{ fontSize: '18px', fontWeight: 800, color: 'var(--main-heading)', margin: '8px 0 6px 0' }}>
+                  Topic Speaking, AI GD & Corporate Email
                 </p>
-                <p style={{ fontSize: '12px', color: 'var(--body-text)', margin: 0 }}>
-                  <strong>{interviewState.totalCompleted || 0} Sessions Completed</strong> with speech rate & gaze telemetry.
+                <p style={{ fontSize: '12.5px', color: 'var(--body-text)', margin: 0, lineHeight: 1.5 }}>
+                  Simulate 5-participant AI Group Discussions, spontaneous speaking rounds, and real-world corporate email writing.
                 </p>
               </div>
-
-              <div style={{ marginTop: '14px', borderTop: '1px solid #D8D2CE', paddingTop: '10px', fontSize: '11px', color: 'var(--btn-sage)', fontWeight: 600 }}>
-                Telemetry: Vocal Clarity 142 WPM (Optimal) • Eye Focus 92%
+              <div style={{ marginTop: '14px', borderTop: '1px solid #D8D2CE', paddingTop: '10px', fontSize: '11.5px', color: 'var(--secondary-olive)', fontWeight: 700 }}>
+                Includes 40-Min Full Placement Mock Assessment
               </div>
             </div>
 
-            {/* Card 3: Aptitude Practice & Cognitive Resilience */}
             <div className="saas-card-spec" style={{ padding: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                    Aptitude & Mind Resilience
-                  </span>
-                  <span style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    color: 'var(--secondary-olive)',
-                    backgroundColor: '#FCF9F6',
-                    border: '1px solid #D8D2CE',
-                    padding: '2px 8px',
-                    borderRadius: '6px'
-                  }}>
-                    Stress {moodState.stress || 0}/10
-                  </span>
-                </div>
-
-                <p style={{ fontSize: '26px', fontWeight: 800, color: 'var(--main-heading)', margin: '4px 0' }}>
-                  {aptiScore}% <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-muted)' }}>Aptitude Accuracy</span>
+                <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Module 07 & Challenges • HR & Tech
+                </span>
+                <p style={{ fontSize: '18px', fontWeight: 800, color: 'var(--main-heading)', margin: '8px 0 6px 0' }}>
+                  HR Simulator, Tech Explain & 7-Day Plan
                 </p>
-                <p style={{ fontSize: '12px', color: 'var(--body-text)', margin: 0 }}>
-                  <strong>{aptitudeState.totalTests || (aptiScore > 0 ? 1 : 0)} Tests Taken</strong> • {journalEntries.length} Reflections logged with NeuroCoach.
+                <p style={{ fontSize: '12.5px', color: 'var(--body-text)', margin: 0, lineHeight: 1.5 }}>
+                  Explain OOP/DBMS/SQL in simple English, practice interview recovery, and follow the 7-Day Communication Plan.
                 </p>
               </div>
-
-              <div style={{ marginTop: '14px', borderTop: '1px solid #D8D2CE', paddingTop: '10px', fontSize: '11px', color: 'var(--accent-terracotta)', fontWeight: 600 }}>
-                Placement Threshold: Requires 65%+ across all modules
+              <div style={{ marginTop: '14px', borderTop: '1px solid #D8D2CE', paddingTop: '10px', fontSize: '11.5px', color: 'var(--accent-terracotta)', fontWeight: 700 }}>
+                AI Communication Coach & Readiness Scorecard
               </div>
             </div>
 
           </div>
 
-          {/* AI Priority Recommendation Banner */}
+          {/* Quick Launch Banner */}
           <div className="saas-card-spec" style={{
             padding: '16px 20px',
             display: 'flex',
@@ -946,24 +885,19 @@ export default function Dashboard({
           }}>
             <div style={{ flex: 1, minWidth: '280px' }}>
               <span style={{ fontSize: '11px', fontWeight: 800, color: 'var(--main-heading)', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', marginBottom: '2px' }}>
-                AI Suggested Next Priority:
+                NeuroSpeak Guided Preparation:
               </span>
               <span style={{ fontSize: '13px', color: 'var(--body-text)', lineHeight: 1.4 }}>
-                {(codingState.score || 0) < 60 
-                  ? `Focus on 99 DSA Patterns (Two Pointers & Sliding Window) to raise your coding score from ${codingState.score || 0}% to meet the 65% interview readiness benchmark.`
-                  : (interviewState.lastScore || 0) < 70
-                    ? `Take 1 full Technical Mock Interview round to sharpen vocal cadence and system architecture communication.`
-                    : `Keep up daily consistency! Solve 1 Featured Problem and log a reflection with NeuroCoach to stay in peak flow.`
-                }
+                Select your target placement track (IT Service, Product-Based, HR & Management, or Beginner) and track your Communication Readiness Score.
               </span>
             </div>
 
             <button
-              onClick={() => setActiveTab((codingState.score || 0) < 60 ? 'coding' : ((interviewState.lastScore || 0) < 70 ? 'mock' : 'reports'))}
+              onClick={() => setActiveTab('neurospeak')}
               className="btn-secondary-spec"
               style={{ fontSize: '12px', padding: '8px 16px', fontWeight: 700, whiteSpace: 'nowrap' }}
             >
-              {(codingState.score || 0) < 60 ? 'Practice DSA Patterns' : ((interviewState.lastScore || 0) < 70 ? 'Start Mock Round' : 'View Full Audit')}
+              Launch Communication Lab
             </button>
           </div>
 

@@ -1,8 +1,14 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import {
+  Mic, MicOff, Video, VideoOff, Volume2, RotateCcw, Captions,
+  Pause, Play, CheckCircle2, HelpCircle, AlertTriangle, Clock,
+  Sparkles, RefreshCw, ChevronLeft, ShieldAlert, X
+} from 'lucide-react';
 import useInterviewStore from '../../store/interviewStore';
 import VideoFeed from './VideoFeed';
 import MonacoEditorPanel from './MonacoEditorPanel';
-import CodingRoom from './CodingRoom';
+import CircularVoiceVisualizer from './CircularVoiceVisualizer';
+import CalmAnchorFloating from './CalmAnchorFloating';
 
 import { VoiceEngine } from './engines/VoiceEngine';
 import { AudioAnalyser } from './engines/AudioAnalyser';
@@ -10,72 +16,72 @@ import { FaceEngine } from './engines/FaceEngine';
 import { VocalIntelligenceEngine } from './engines/VocalIntelligenceEngine';
 import { AIQuestionEngine } from './engines/AIQuestionEngine';
 import { useInterviewSocket, startInterviewSession } from './useInterviewSocket';
-import { HeyGenAvatarService } from './engines/HeyGenAvatarService';
-import SadTalkerRealHumanAvatar, { SADTALKER_TRACK_PERSONAS } from './SadTalkerRealHumanAvatar';
 
-// ── Monochrome design tokens ──────────────────────────────────────────────────
-const BLACK = '#111111';
-const GREY = '#6B7280';
-const BORDER = '#E5E7EB';
-const BG = '#F9FAFB';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
+// ── Design tokens (Warm Ivory / Dark Forest Green / Muted Sage) ───────────────
+const BORDER = 'var(--border-color, #D8D2CE)';
+const BG = 'var(--bg-page, #FAF3F6)';
 
 // ── Persona & Stage definitions per track ─────────────────────────────────────
 const TRACK_PERSONAS = {
- hr: { name: "MAYA", title: "HR Talent Lead" },
- tech: { name: "ALEX", title: "Technical Specialist" },
- dsa: { name: "ARIA", title: "DSA Evaluator" },
- coding: { name: "ARIA", title: "Live Coding Lead" },
- system_design: { name: "DANIEL", title: "System Architect" },
- lld: { name: "DANIEL", title: "LLD Expert" },
- behavioral: { name: "MAYA", title: "Behavioral Evaluator" },
- managerial: { name: "SARAH", title: "Engineering Manager" },
- project: { name: "ALEX", title: "Project Viva Examiner" },
- resume: { name: "SARAH", title: "Resume Examiner" },
- stress: { name: "VICTOR", title: "Stress Interviewer" },
- ai_ml: { name: "NOVA", title: "AI / ML Specialist" },
- cybersecurity: { name: "CIPHER", title: "Security Specialist" },
- cloud: { name: "MARCUS", title: "Cloud Architect" },
- devops: { name: "SOREN", title: "DevOps Engineer" },
- default: { name: "MORGAN", title: "AI Interviewer" },
+  hr: { name: 'MAYA', title: 'HR Talent Lead', gender: 'F' },
+  tech: { name: 'MAYA', title: 'Technical Talent Lead', gender: 'F' },
+  dsa: { name: 'MAYA', title: 'DSA Evaluator', gender: 'F' },
+  coding: { name: 'MAYA', title: 'Live Coding Lead', gender: 'F' },
+  system_design: { name: 'MAYA', title: 'System Architect', gender: 'F' },
+  lld: { name: 'MAYA', title: 'LLD Expert', gender: 'F' },
+  behavioral: { name: 'MAYA', title: 'Behavioral Evaluator', gender: 'F' },
+  managerial: { name: 'MAYA', title: 'Engineering Manager', gender: 'F' },
+  project: { name: 'MAYA', title: 'Project Viva Examiner', gender: 'F' },
+  resume: { name: 'MAYA', title: 'Resume Examiner', gender: 'F' },
+  stress: { name: 'MAYA', title: 'Stress Interviewer', gender: 'F' },
+  ai_ml: { name: 'MAYA', title: 'AI / ML Specialist', gender: 'F' },
+  cybersecurity: { name: 'MAYA', title: 'Security Specialist', gender: 'F' },
+  cloud: { name: 'MAYA', title: 'Cloud Architect', gender: 'F' },
+  devops: { name: 'MAYA', title: 'DevOps Engineer', gender: 'F' },
+  default: { name: 'MAYA', title: 'HR Talent Lead', gender: 'F' },
 };
 
 const TRACK_STAGES = {
- hr: ["Introduction", "Background", "Experience", "Behavioral", "Career Goals", "Company Fit", "Final"],
- dsa: ["Warm-up", "Concept", "Problem", "Optimization", "Complexity", "Follow-up"],
- coding: ["Warm-up", "Concept", "Problem", "Optimization", "Complexity", "Follow-up"],
- system_design: ["Requirements", "Scale", "API Design", "Database", "Bottlenecks", "Trade-offs", "Failure Handling"],
- lld: ["Overview", "Classes & Design", "SOLID Principles", "Design Patterns", "Relationships", "Wrap-up"],
- behavioral: ["Situation", "Task", "Action", "Result", "Leadership", "Reflection"],
- project: ["Overview", "Architecture", "Technology", "Database", "API", "Deployment", "Challenges"],
- resume: ["Introduction", "Resume Deep Dive", "Project Ownership", "Skills Verification", "Final"],
- managerial: ["Team Context", "Delegation", "Conflict Resolution", "Prioritization", "Risk Management", "Wrap-up"],
- ai_ml: ["Fundamentals", "Model Architecture", "Training & Tuning", "Vector DB & RAG", "Evaluation", "Wrap-up"],
- cloud: ["Architecture", "Services", "Scalability", "Fault Tolerance", "Security", "Wrap-up"],
- devops: ["CI/CD Pipeline", "Containers", "Kubernetes", "Monitoring", "Disaster Recovery", "Wrap-up"],
- default: ["Intro", "Core Concepts", "Deep Dive", "Trade-offs", "Optimization", "Wrap-up"],
+  hr: ['Introduction', 'Background', 'Experience', 'Behavioral', 'Career Goals', 'Company Fit', 'Final'],
+  dsa: ['Warm-up', 'Concept', 'Problem', 'Optimization', 'Complexity', 'Follow-up'],
+  coding: ['Warm-up', 'Concept', 'Problem', 'Optimization', 'Complexity', 'Follow-up'],
+  system_design: ['Requirements', 'Scale', 'API Design', 'Database', 'Bottlenecks', 'Trade-offs', 'Failure Handling'],
+  lld: ['Overview', 'Classes & Design', 'SOLID Principles', 'Design Patterns', 'Relationships', 'Wrap-up'],
+  behavioral: ['Situation', 'Task', 'Action', 'Result', 'Leadership', 'Reflection'],
+  project: ['Overview', 'Architecture', 'Technology', 'Database', 'API', 'Deployment', 'Challenges'],
+  resume: ['Introduction', 'Resume Deep Dive', 'Project Ownership', 'Skills Verification', 'Final'],
+  managerial: ['Team Context', 'Delegation', 'Conflict Resolution', 'Prioritization', 'Risk Management', 'Wrap-up'],
+  ai_ml: ['Fundamentals', 'Model Architecture', 'Training & Tuning', 'Vector DB & RAG', 'Evaluation', 'Wrap-up'],
+  cloud: ['Architecture', 'Services', 'Scalability', 'Fault Tolerance', 'Security', 'Wrap-up'],
+  devops: ['CI/CD Pipeline', 'Containers', 'Kubernetes', 'Monitoring', 'Disaster Recovery', 'Wrap-up'],
+  default: ['Introduction', 'Background', 'Experience', 'Behavioral', 'Career Goals', 'Company Fit', 'Final'],
 };
 
-const CALM_CORNER_QUOTES = [
-  "You are doing wonderful practice! Step by step, your confidence is growing.",
-  "Take a deep, grounding breath. Your skills and preparation are working for you.",
-  "A momentary pause is a sign of thoughtful mastery, not hesitation.",
-  "Focus on clarity over speed. Break the problem down into simple fundamentals.",
-  "Every great engineer takes tactical pauses to structure scalable thoughts."
+const BREATH_PHASES = [
+  { key: 'inhale', name: 'Inhale', hint: 'Slowly breathe in fresh oxygen & confidence' },
+  { key: 'hold1', name: 'Hold', hint: 'Pause with calm, steady composure' },
+  { key: 'exhale', name: 'Exhale', hint: 'Slowly release all tension & pressure' },
+  { key: 'hold2', name: 'Hold', hint: 'Rest in quiet clarity and stillness' },
 ];
 
-export default function InterviewRoom() {
- const config = useInterviewStore((s) => s.config);
- const elapsedSeconds = useInterviewStore((s) => s.elapsedSeconds) || 0;
- const tickTimer = useInterviewStore((s) => s.tickTimer);
- const endInterview = useInterviewStore((s) => s.endInterview);
- const exitInterview = useInterviewStore((s) => s.exitInterview);
- const addTranscriptLine = useInterviewStore((s) => s.addTranscriptLine);
- const setStressIndex = useInterviewStore((s) => s.setStressIndex);
- const sharedStream = useInterviewStore((s) => s.mediaStream);
+const DRAFT_STORAGE_KEY = 'neuroprep_interview_draft';
 
-  const trackId = String(config?.trackId || 'default').toLowerCase();
-  const persona = TRACK_PERSONAS[trackId] || TRACK_PERSONAS.default || { name: 'MORGAN', title: 'AI Interviewer' };
-  const stages = TRACK_STAGES[trackId] || TRACK_STAGES.default || ['Introduction', 'Core Questions', 'Wrap-up'];
+export default function InterviewRoom() {
+  const config = useInterviewStore((s) => s.config);
+  const elapsedSeconds = useInterviewStore((s) => s.elapsedSeconds) || 0;
+  const tickTimer = useInterviewStore((s) => s.tickTimer);
+  const endInterview = useInterviewStore((s) => s.endInterview);
+  const exitInterview = useInterviewStore((s) => s.exitInterview);
+  const addTranscriptLine = useInterviewStore((s) => s.addTranscriptLine);
+  const setStressIndex = useInterviewStore((s) => s.setStressIndex);
+  const sharedStream = useInterviewStore((s) => s.mediaStream);
+
+  const trackId = String(config?.trackId || 'hr').toLowerCase();
+  const personality = String(config?.personality || 'professional').toLowerCase();
+  const persona = TRACK_PERSONAS[trackId] || TRACK_PERSONAS.default;
+  const stages = TRACK_STAGES[trackId] || TRACK_STAGES.default;
   const isCoding = trackId === 'coding' || trackId === 'dsa' || trackId === 'system_design' || trackId === 'lld';
 
   // Engine refs
@@ -85,218 +91,164 @@ export default function InterviewRoom() {
   const vocalRef = useRef(null);
   const canvasRef = useRef(null);
   const aiEngineRef = useRef(null);
-  const fallbackIndexRef = useRef(0);
   const cleanupRef = useRef(null);
+  const streamRef = useRef(null);
 
- // Initialize engine synchronously to load first question immediately
- if (!aiEngineRef.current) {
- try {
- aiEngineRef.current = new AIQuestionEngine(config || {});
- } catch (_) {}
- }
+  if (!aiEngineRef.current) {
+    try {
+      aiEngineRef.current = new AIQuestionEngine(config || {});
+    } catch (_) {}
+  }
 
- // Local UI state
- const [stream, setStream] = useState(null);
- const [sessionId, setSessionId] = useState(null);
- const [aiStatus, setAiStatus] = useState('speaking'); // 'connecting' | 'speaking' | 'listening' | 'thinking'
- const [micEnabled, setMicEnabled] = useState(true);
- const [camEnabled, setCamEnabled] = useState(true);
- const [interimText, setInterimText] = useState('');
- const [userAnswerText, setUserAnswerText] = useState('');
- const [submitWarning, setSubmitWarning] = useState('');
- const [currentCode, setCurrentCode] = useState('');
+  // Session & Audio State
+  const [stream, setStream] = useState(null);
+  const [sessionId, setSessionId] = useState(null);
+  const [backendUp, setBackendUp] = useState(false);
+
+  // 5 Explicit Interviewer States: 'speaking' | 'listening' | 'thinking' | 'evaluating' | 'waiting'
+  const [aiStatus, setAiStatus] = useState('waiting');
+  const [isPaused, setIsPaused] = useState(false);
+  const [micEnabled, setMicEnabled] = useState(true);
+  const [micPermissionError, setMicPermissionError] = useState('');
+  const [camEnabled, setCamEnabled] = useState(true);
+  const [showWebcamPreview, setShowWebcamPreview] = useState(true);
+  const [captionsEnabled, setCaptionsEnabled] = useState(true);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1.0);
+  const [ttsProvider, setTtsProvider] = useState('neural');
+
+  // Audio-reactive visualizer metrics
+  const [aiAudioLevel, setAiAudioLevel] = useState(0);
+  const [aiSpectrum, setAiSpectrum] = useState(null);
+  const [audioMetrics, setAudioMetrics] = useState({ volume: 0, wpm: 0, isVoice: false, silenceDuration: 0 });
+
+  // Question & Cognitive State
   const [currentQ, setCurrentQ] = useState(() => {
     try {
       const q = aiEngineRef.current?.getNextQuestion?.();
-      return (typeof q === 'string' && q.trim()) ? q : 'Please introduce yourself and explain your academic background and key technical strengths.';
+      return (typeof q === 'string' && q.trim())
+        ? q
+        : 'Please tell me about yourself and your background for this role.';
     } catch (_) {
-      return 'Please introduce yourself and explain your academic background and key technical strengths.';
+      return 'Please tell me about yourself and your background for this role.';
     }
   });
- const [questionNum, setQuestionNum] = useState(1);
-  const [playbackSpeed, setPlaybackSpeed] = useState(1.0); // 0.85 | 1.0 | 1.15
-  const [activeSentenceIdx, setActiveSentenceIdx] = useState(-1);
-  const [activeAvatarVideoUrl, setActiveAvatarVideoUrl] = useState(null);
-  const [speechEnvelope, setSpeechEnvelope] = useState({ active: false, openness: 0, word: '' });
- const streamRef = useRef(null);
- const [faceTelemetry, setFaceTelemetry] = useState({
-   faceDetected: true,
-   blinkRate: 16,
-   headPose: 'forward',
-   eyeContact: 92,
-   stressScore: 22,
-   cognitiveLoad: 'Optimal',
-   primaryEmotion: 'Calm',
-   fearScore: 8,
-   facialStressScore: 12,
-   hrBpm: 72,
-   hrvMs: 48,
-   baselineCalibration: { isCalibrated: false, progress: 0, baseline: { hr: 72, hrv: 45 } },
-   phoneReadingDetected: false,
-   phoneObjectVisible: false,
-   phoneAlerts: 0,
-   phoneAlertReason: '',
-   phoneDistractionScore: 0,
- });
-  const BREATH_PHASES = [
-    { key: 'inhale', name: 'Inhale', hint: 'Slowly breathe in fresh oxygen & confidence', color: 'var(--btn-sage)' },
-    { key: 'hold1', name: 'Hold', hint: 'Pause with calm, steady composure', color: 'var(--accent-terracotta)' },
-    { key: 'exhale', name: 'Exhale', hint: 'Slowly release all tension & pressure', color: 'var(--secondary-olive)' },
-    { key: 'hold2', name: 'Hold', hint: 'Rest in quiet clarity and stillness', color: 'var(--btn-sage)' }
-  ];
+  const [questionNum, setQuestionNum] = useState(1);
+  const [questionMeta, setQuestionMeta] = useState({
+    questionType: 'standard', // 'standard' | 'followup' | 'clarification' | 'scenario' | 'quick_thinking'
+    prepSeconds: 0,
+    responseSeconds: 0,
+    difficultyLevel: config?.difficulty || 'Intermediate',
+  });
+  const [questionHistory, setQuestionHistory] = useState([]);
+  const [prepCountdown, setPrepCountdown] = useState(0);
+  const [quickResponseCountdown, setQuickResponseCountdown] = useState(0);
+
+  // Candidate Response & Transcription State
+  const [interimText, setInterimText] = useState('');
+  const [userAnswerText, setUserAnswerText] = useState(() => {
+    try {
+      const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return parsed?.draft || '';
+      }
+    } catch (_) {}
+    return '';
+  });
+  const [autoSaveStatus, setAutoSaveStatus] = useState('Saved');
+  const [submitWarning, setSubmitWarning] = useState('');
+  const [currentCode, setCurrentCode] = useState('');
+  const [responseTimer, setResponseTimer] = useState(0);
+  const [recoveryHint, setRecoveryHint] = useState('');
+  const [isRecovering, setIsRecovering] = useState(false);
+
+  // Behavioral Telemetry for Post-Interview Cognitive Analytics
+  const questionReadyAtRef = useRef(Date.now());
+  const firstSpeechAtRef = useRef(null);
+  const behaviorStatsRef = useRef({
+    initiationTimesMs: [],
+    speakingDurationsSec: [],
+    longPausesCount: 0,
+    recoveryUsedCount: 0,
+  });
+
+  // Modals & Calm Anchor State
+  const [showEndConfirm, setShowEndConfirm] = useState(false);
+  const [showTroubleshoot, setShowTroubleshoot] = useState(false);
+  const [isCalmActive, setIsCalmActive] = useState(false);
   const [breathPhaseIdx, setBreathPhaseIdx] = useState(0);
   const [breathSeconds, setBreathSeconds] = useState(4);
+
+  // Proctoring & Face Telemetry
+  const [faceTelemetry, setFaceTelemetry] = useState({
+    faceDetected: true,
+    blinkRate: 16,
+    headPose: 'forward',
+    eyeContact: 92,
+    stressScore: 22,
+    cognitiveLoad: 'Optimal',
+    primaryEmotion: 'Calm',
+    fearScore: 8,
+    facialStressScore: 12,
+    phoneAlerts: 0,
+    phoneDistractionScore: 0,
+  });
   const [vocalAnalysis, setVocalAnalysis] = useState(null);
-  // ── Live Audio Metrics from AudioAnalyser ──────────────────────────────────
-  const [audioMetrics, setAudioMetrics] = useState({ volume: 0, wpm: 0, isVoice: false, silenceDuration: 0 });
-  // ── Distraction & Cognitive Load (30-second continuous threshold) Tracker ─────────
-  const [isCalmModalActive, setIsCalmModalActive] = useState(false);
-  const [distractionSeconds, setDistractionSeconds] = useState(0);
-  const [calmQuoteIdx, setCalmQuoteIdx] = useState(0);
-  const [backendUp, setBackendUp] = useState(false);
-  const [responseTimer, setResponseTimer] = useState(0);
-  const [thinkingTime, setThinkingTime] = useState(false);
   const [stressIndex, setLocalStressIdx] = useState(0);
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
   const [isTerminated, setIsTerminated] = useState(false);
   const [showViolationModal, setShowViolationModal] = useState(false);
-  const [hasNudgedForQ, setHasNudgedForQ] = useState(false);
-  const [highStressSeconds, setHighStressSeconds] = useState(0);
-  const [isEmpathyNudgeActive, setIsEmpathyNudgeActive] = useState(false);
-  const [empathyNudgeText, setEmpathyNudgeText] = useState('');
 
-  // ── HeyGen Interactive Streaming AI Avatar ──────────────────────────────
-  const heyGenVideoRef = useRef(null);
-  const heyGenServiceRef = useRef(null);
-  const [heyGenKey, setHeyGenKey] = useState(() => localStorage.getItem('neuroprep_heygen_key') || '');
-  const [heyGenAvatarId, setHeyGenAvatarId] = useState(() => localStorage.getItem('neuroprep_heygen_avatar_id') || 'josh_lite3_20230714');
-  const [isHeyGenStreaming, setIsHeyGenStreaming] = useState(false);
-  const [isHeyGenConnecting, setIsHeyGenConnecting] = useState(false);
+  // Refs for async speech & WS coordination
+  const speechSeqRef = useRef(0);
+  const safetyTimerRef = useRef(null);
+  const pendingSpeechRef = useRef(null);
+  const speakQuestionRef = useRef(null);
+  const awaitingBackendQRef = useRef(false);
+  const backendTimeoutRef = useRef(null);
 
-  const connectHeyGen = async () => {
-    if (!heyGenKey) return;
-    setIsHeyGenConnecting(true);
-    try {
-      if (!heyGenServiceRef.current) {
-        heyGenServiceRef.current = new HeyGenAvatarService({
-          apiKey: heyGenKey,
-          avatarId: heyGenAvatarId,
-          onTalkingStatusChange: (talking) => {
-            setAiStatus(talking ? 'speaking' : 'listening');
-          },
-          onStreamReady: () => {
-            setIsHeyGenStreaming(true);
-            setIsHeyGenConnecting(false);
-          },
-          onError: (err) => {
-            console.warn('[HeyGen] Stream notice:', err.message);
-            setIsHeyGenStreaming(false);
-            setIsHeyGenConnecting(false);
-          }
-        });
-      }
-      await heyGenServiceRef.current.startSession(heyGenVideoRef.current);
-      setIsHeyGenStreaming(true);
-    } catch (e) {
-      console.warn('[HeyGen] Connect notice:', e.message);
-      setIsHeyGenStreaming(false);
-    } finally {
-      setIsHeyGenConnecting(false);
-    }
-  };
+  const activeStageIdx = Math.min(Math.max(0, questionNum - 1), (stages?.length || 1) - 1);
+  const currentStageName = stages[activeStageIdx] || 'Interview';
 
-  const disconnectHeyGen = async () => {
-    if (heyGenServiceRef.current) {
-      await heyGenServiceRef.current.stopSession();
-    }
-    setIsHeyGenStreaming(false);
-  };
-
-  // Auto-connect HeyGen stream in background when key is provided
-  useEffect(() => {
-    if (heyGenKey && !isHeyGenStreaming) {
-      connectHeyGen();
-    }
-  }, [heyGenKey]);
-
-  // Live distraction calculation (gaze loss, looking away/down, face loss, phone alerts, tab switches, facial fear/stress spikes)
-  const rawDistraction = (
-    (!faceTelemetry.faceDetected && elapsedSeconds > 4 ? 60 : 0) +
-    (faceTelemetry.eyeContact != null && faceTelemetry.eyeContact < 60 ? Math.round((60 - faceTelemetry.eyeContact) * 1.0) : 0) +
-    (faceTelemetry.headPose && ['left', 'right', 'down'].includes(faceTelemetry.headPose) ? 35 : 0) +
-    ((faceTelemetry.fearScore || 0) >= 55 ? Math.round((faceTelemetry.fearScore - 45) * 0.6) : 0) +
-    ((faceTelemetry.facialStressScore || 0) >= 60 ? Math.round((faceTelemetry.facialStressScore - 50) * 0.5) : 0) +
-    (tabSwitchCount > 0 ? Math.min(30, tabSwitchCount * 15) : 0) +
-    ((faceTelemetry.phoneAlerts || 0) > 0 ? 40 : 0)
-  );
-  const liveDistractionScore = Math.min(100, Math.max(0, rawDistraction));
-
-  // Determine current live cognitive load percentage (fused with facial fear & facial stress)
   const effectiveCognitiveLoad = faceTelemetry?.stressScore != null
     ? faceTelemetry.stressScore
-    : (faceTelemetry?.cognitiveLoad === 'High' ? 82 : (stressIndex || 0));
+    : (stressIndex || 0);
 
-  // Calm Anchor trigger: ONLY if fear >= 75% continuously for 5 minutes (300s) OR heavy stammering
-  const isHighFearContinuous = (faceTelemetry?.fearScore || 0) >= 75;
-  const repeatedStumbles = ((userAnswerText || '').match(/\b([a-zA-Z]{2,})\s+\1\b/gi) || []).length;
-  const isHeavyStammering =
-    (vocalAnalysis?.stammerCount || 0) >= 3 ||
-    (vocalAnalysis?.fillerCount || 0) >= 6 ||
-    repeatedStumbles >= 3;
-
-  // Track if fear >= 75% remains strictly continuous for 5 minutes (300s)
+  // Auto-save draft answer to localStorage
   useEffect(() => {
-    if (isCalmModalActive) return;
-
-    const fearTimer = setInterval(() => {
-      if (isHighFearContinuous) {
-        setDistractionSeconds((prev) => {
-          const nextVal = prev + 1;
-          if (nextVal >= 300) {
-            setIsCalmModalActive(true);
-            return 0; // Reset counter once triggered
-          }
-          return nextVal;
-        });
-      } else {
-        // Continuous requirement: reset immediately to 0 if fear drops below 75%
-        setDistractionSeconds(0);
+    setAutoSaveStatus('Saving...');
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          DRAFT_STORAGE_KEY,
+          JSON.stringify({ questionNum, question: currentQ, draft: userAnswerText, updatedAt: Date.now() })
+        );
+        setAutoSaveStatus('Auto-saved');
+      } catch (_) {
+        setAutoSaveStatus('Saved locally');
       }
-    }, 1000);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [userAnswerText, questionNum, currentQ]);
 
-    return () => clearInterval(fearTimer);
-  }, [isHighFearContinuous, isCalmModalActive]);
-
-  // Trigger Calm Anchor on heavy stammering (once per episode)
-  const stammerTriggeredRef = useRef(false);
+  // Warn before accidental browser tab close/refresh during live interview
   useEffect(() => {
-    if (!isHeavyStammering) {
-      stammerTriggeredRef.current = false;
-      return;
-    }
-    if (!isCalmModalActive && !stammerTriggeredRef.current) {
-      stammerTriggeredRef.current = true;
-      setIsCalmModalActive(true);
-    }
-  }, [isHeavyStammering, isCalmModalActive]);
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, []);
 
-  // Handler for closing the modal and resuming interview
-  const handleReadyResume = () => {
-    setIsCalmModalActive(false);
-    setDistractionSeconds(0);
-  };
-
-  const CALM_CORNER_QUOTES = [
-    "Take a gentle pause. It is completely okay to take a moment and collect your thoughts.",
-    "Drop your shoulders, inhale deeply, and speak at your natural, comfortable pace.",
-    "One question does not define your worth or talent. Trust your preparation.",
-    "Breathe in calm confidence, and release any sudden interview tension.",
-    "You have solved challenging problems before; you have everything you need right now."
-  ];
-
-  // 4-Phase Box Breathing Timer (4s Inhale, 4s Hold, 4s Exhale, 4s Hold)
+  // Live playback rate updates when Maya is speaking
   useEffect(() => {
-    if (!isCalmModalActive) {
+    voiceRef.current?.setPlaybackRate?.(playbackSpeed);
+  }, [playbackSpeed]);
+
+  // Calm Anchor 4-4-4-4 breathing timer (never interrupts interviewer audio)
+  useEffect(() => {
+    if (!isCalmActive) {
       setBreathPhaseIdx(0);
       setBreathSeconds(4);
       return;
@@ -311,121 +263,89 @@ export default function InterviewRoom() {
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [isCalmModalActive]);
+  }, [isCalmActive]);
 
-  // Relaxing Quote Rotation Timer
+  // Quick Thinking Round countdowns (15s prep -> 60s response)
   useEffect(() => {
-    if (!isCalmModalActive) return;
-    const quoteTimer = setInterval(() => {
-      setCalmQuoteIdx(prev => (prev + 1) % CALM_CORNER_QUOTES.length);
-    }, 8000);
-    return () => clearInterval(quoteTimer);
-  }, [isCalmModalActive]);
+    if (isPaused || aiStatus === 'speaking' || aiStatus === 'thinking' || aiStatus === 'evaluating') return;
+    if (prepCountdown > 0) {
+      const t = setTimeout(() => setPrepCountdown((c) => c - 1), 1000);
+      return () => clearTimeout(t);
+    }
+    if (quickResponseCountdown > 0 && aiStatus === 'listening') {
+      const t = setTimeout(() => setQuickResponseCountdown((c) => c - 1), 1000);
+      return () => clearTimeout(t);
+    }
+  }, [prepCountdown, quickResponseCountdown, isPaused, aiStatus]);
 
-  const EMPATHY_NUDGE_PHRASES = [
-    "Take your time with this one, it’s a multi-layered question. I'm really interested to hear your perspective.",
-    "Take a comfortable breath; there is no single textbook answer. I'm keen to hear your architectural thought process.",
-    "You are doing great on the technical structure. Collect your thoughts, and speak whenever you're ready.",
-    "Remember, explaining the trade-offs is what matters most. Feel free to talk through your initial reasoning step by step."
-  ];
+  // Track candidate speech initiation & long pauses
+  useEffect(() => {
+    if (aiStatus === 'listening' && !isPaused) {
+      if (audioMetrics.isVoice && !firstSpeechAtRef.current) {
+        firstSpeechAtRef.current = Date.now();
+        const initMs = Math.max(0, firstSpeechAtRef.current - questionReadyAtRef.current);
+        behaviorStatsRef.current.initiationTimesMs.push(initMs);
+      }
+      if (audioMetrics.silenceDuration > 5500 && audioMetrics.silenceDuration < 6500) {
+        behaviorStatsRef.current.longPausesCount += 1;
+      }
+    }
+  }, [audioMetrics.isVoice, audioMetrics.silenceDuration, aiStatus, isPaused]);
 
-  // Ref bindings to prevent rapid telemetry updates from resetting timers
-  const stressRefs = useRef({});
-  stressRefs.current = {
-    isElevated: (effectiveCognitiveLoad >= 60) ||
-                ((faceTelemetry?.fearScore || 0) >= 45) ||
-                ((faceTelemetry?.facialStressScore || 0) >= 50) ||
-                (liveDistractionScore >= 60) ||
-                Boolean(faceTelemetry?.maskedPanicDetected),
-    hasNudged: hasNudgedForQ,
-    aiStatus,
-    isCalmModalActive
-  };
-
-  const hasNudgedRef = useRef(false);
-
-  // Frequent fear/stress popups disabled — Calm Anchor triggers only on 5-min continuous fear or heavy stammering.
-
-  // Strict Tab switch / Window blur proctoring detection with Visual Modal Alert
+  // Tab switch / window blur proctoring
   useEffect(() => {
     let lastAlertTime = 0;
     const triggerViolation = (reason = 'Tab switch or window defocus detected') => {
       const now = Date.now();
       if (now - lastAlertTime < 800) return;
       lastAlertTime = now;
-
       setTabSwitchCount((prev) => {
         const nextCount = prev + 1;
-        if (nextCount >= 3) {
-          setIsTerminated(true);
-        }
+        if (nextCount >= 3) setIsTerminated(true);
         setShowViolationModal(true);
-
         useInterviewStore.getState().addPhoneIncident?.({
           reason: `Proctoring Violation: ${reason} (Violation #${nextCount})`,
           timestamp: new Date().toLocaleTimeString(),
           count: nextCount,
         });
-
         return nextCount;
       });
     };
 
     const handleVis = () => {
-      if (document.hidden) {
-        triggerViolation('Tab switch detected (navigated away)');
-      }
+      if (document.hidden) triggerViolation('Tab switch detected (navigated away)');
     };
-
     const handleBlur = () => {
       triggerViolation('Window defocused (application blur)');
     };
 
     document.addEventListener('visibilitychange', handleVis);
     window.addEventListener('blur', handleBlur);
-
     return () => {
       document.removeEventListener('visibilitychange', handleVis);
       window.removeEventListener('blur', handleBlur);
     };
   }, []);
 
-  const speakingQRef = useRef('');
-  const speechSeqRef = useRef(0);
-  const safetyTimerRef = useRef(null);
-  const onFinishSpeakingRef = useRef(null);
-  const activeAvatarTextRef = useRef('');
-
-  // Hardware-level acoustic isolation & software mic management
-  const toggleMicHardware = useCallback((enabled) => {
-    voiceRef.current?.setHardwareAudioEnabled?.(enabled);
-  }, []);
-
-  // Force start listening immediately (bypasses TTS audio playback / Natural Barge-In)
+  // Interrupt Maya & start listening immediately (Barge-In)
   const forceStartListening = useCallback(() => {
+    if (isPaused) return;
     speechSeqRef.current += 1;
     clearTimeout(safetyTimerRef.current);
-    setActiveAvatarVideoUrl(null);
-    setSpeechEnvelope({ active: false, openness: 0, word: '' });
-    try {
-      if (isHeyGenStreaming && heyGenServiceRef.current) {
-        heyGenServiceRef.current.interrupt();
-      }
-      voiceRef.current?.stopSpeaking?.();
-    } catch (_) {}
-    setActiveSentenceIdx(-1);
-    setAiStatus('listening');
+    try { voiceRef.current?.stopSpeaking?.(); } catch (_) {}
+    setAiAudioLevel(0);
+    setAiSpectrum(null);
+    questionReadyAtRef.current = Date.now();
+    firstSpeechAtRef.current = null;
+    setAiStatus(micEnabled ? 'listening' : 'waiting');
     setResponseTimer(0);
-    toggleMicHardware(true);
-    try {
-      audioRef.current?.resume();
-    } catch (_) {}
-    try {
-      voiceRef.current?.startListening();
-    } catch (_) {}
-  }, [isHeyGenStreaming, toggleMicHardware]);
+    try { audioRef.current?.resume(); } catch (_) {}
+    if (micEnabled) {
+      try { voiceRef.current?.startListening(); } catch (_) {}
+    }
+  }, [isPaused, micEnabled]);
 
-  // Natural Barge-In: Spacebar quick interruption
+  // Spacebar barge-in
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (aiStatus === 'speaking' && e.code === 'Space') {
@@ -440,250 +360,160 @@ export default function InterviewRoom() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [aiStatus, forceStartListening]);
 
-  const pendingSpeechRef = useRef(null);
-  const speakQuestionRef = useRef(null);
-
-  // Helper to safely speak question with lip-synced avatar video (or synchronized TTS fallback)
-  const speakQuestion = useCallback((text) => {
+  // Speak question using Neural TTS (with browser fallback) + real AudioAnalyser levels
+  const speakQuestion = useCallback((text, metaOverride = null) => {
     if (!text) return;
-
     const seq = ++speechSeqRef.current;
     clearTimeout(safetyTimerRef.current);
-    setActiveAvatarVideoUrl(null);
-    setSpeechEnvelope({ active: false, openness: 0, word: '' });
-    speakingQRef.current = text;
-    activeAvatarTextRef.current = text;
 
-    try {
-      voiceRef.current?.stopSpeaking?.();
-    } catch (_) {}
-
-    setAiStatus('speaking');
-    setThinkingTime(false);
-    setSubmitWarning('');
-    setUserAnswerText('');
-    setInterimText('');
-    setHasNudgedForQ(false);
-    hasNudgedRef.current = false;
-    setHighStressSeconds(0);
-    setIsEmpathyNudgeActive(false);
-    setActiveSentenceIdx(0);
-
-    toggleMicHardware(false);
-
+    try { voiceRef.current?.stopSpeaking?.(); } catch (_) {}
     try {
       voiceRef.current?.resetTranscript?.();
       voiceRef.current?.stopListening();
     } catch (_) {}
 
-    // Generous emergency recovery timeout (35s max) so speech is never prematurely cut off
-    const wordCount = text.split(/\s+/).filter(Boolean).length;
-    const safetyTimeoutMs = Math.max(30000, wordCount * 1400);
-    safetyTimerRef.current = setTimeout(() => {
-      if (speechSeqRef.current !== seq) return;
-      setActiveAvatarVideoUrl(null);
-      setAiStatus((prev) => {
-        if (prev === 'speaking') {
-          setActiveSentenceIdx(-1);
-          setResponseTimer(0);
-          toggleMicHardware(true);
-          try { voiceRef.current?.startListening(); } catch (_) {}
-          return 'listening';
-        }
-        return prev;
-      });
-    }, safetyTimeoutMs);
+    setAiStatus('speaking');
+    setIsPaused(false);
+    setSubmitWarning('');
+    setRecoveryHint('');
+    setUserAnswerText('');
+    setInterimText('');
+    setAiAudioLevel(0);
+    setAiSpectrum(null);
+
+    if (metaOverride?.prepSeconds > 0) {
+      setPrepCountdown(metaOverride.prepSeconds);
+      setQuickResponseCountdown(metaOverride.responseSeconds || 60);
+    } else {
+      setPrepCountdown(0);
+      setQuickResponseCountdown(0);
+    }
 
     const onFinishSpeaking = () => {
       if (speechSeqRef.current !== seq) return;
       clearTimeout(safetyTimerRef.current);
-      setActiveAvatarVideoUrl(null);
-      setSpeechEnvelope({ active: false, openness: 0, word: '' });
-      setActiveSentenceIdx(-1);
-      setAiStatus('listening');
+      setAiAudioLevel(0);
+      setAiSpectrum(null);
+      questionReadyAtRef.current = Date.now();
+      firstSpeechAtRef.current = null;
       setResponseTimer(0);
-      toggleMicHardware(true);
-      setTimeout(() => {
-        if (speechSeqRef.current !== seq) return;
-        try { voiceRef.current?.startListening(); } catch (_) {}
-      }, 100);
-    };
-    onFinishSpeakingRef.current = onFinishSpeaking;
-
-    const sadPersona = SADTALKER_TRACK_PERSONAS[trackId] || SADTALKER_TRACK_PERSONAS.default;
-
-    const startBrowserVoiceFallback = () => {
-      if (speechSeqRef.current !== seq) return;
-      if (voiceRef.current?.speak) {
-        voiceRef.current.speak(text, {
-          rate: playbackSpeed,
-          gender: sadPersona.body,
-          onSentenceChange: (idx) => {
-            if (speechSeqRef.current === seq) setActiveSentenceIdx(idx);
-          },
-          onSpeechActivity: (env) => {
-            if (speechSeqRef.current === seq) setSpeechEnvelope(env);
-          }
-        })
-          .then(onFinishSpeaking)
-          .catch(onFinishSpeaking);
-      } else {
-        // VoiceEngine is still mounting — save and speak when initialized
-        pendingSpeechRef.current = text;
-        // Safety advance only if engine fails to mount within 3.5s
+      setAiStatus(micEnabled ? 'listening' : 'waiting');
+      if (micEnabled) {
         setTimeout(() => {
-          if (speechSeqRef.current === seq && pendingSpeechRef.current === text && !voiceRef.current?.speak) {
-            onFinishSpeaking();
+          if (speechSeqRef.current === seq) {
+            try { voiceRef.current?.startListening(); } catch (_) {}
           }
-        }, 3500);
+        }, 120);
       }
     };
 
-    if (isHeyGenStreaming && heyGenServiceRef.current) {
-      heyGenServiceRef.current.speak(text).then((ok) => {
-        if (speechSeqRef.current !== seq) return;
-        if (!ok) {
-          startBrowserVoiceFallback();
-        } else {
+    const wordCount = text.split(/\s+/).filter(Boolean).length;
+    const safetyTimeoutMs = Math.max(25000, wordCount * 1400);
+    safetyTimerRef.current = setTimeout(onFinishSpeaking, safetyTimeoutMs);
+
+    if (voiceRef.current?.speak) {
+      voiceRef.current.speak(text, {
+        rate: playbackSpeed,
+        gender: persona.gender || 'F',
+        personality,
+        onAudioLevel: (lvl, spec) => {
+          if (speechSeqRef.current !== seq) return;
+          setAiAudioLevel(lvl || 0);
+          setAiSpectrum(spec || null);
+          setTtsProvider(voiceRef.current?.ttsProvider || 'neural');
+        },
+      })
+        .then(onFinishSpeaking)
+        .catch(onFinishSpeaking);
+    } else {
+      pendingSpeechRef.current = text;
+      setTimeout(() => {
+        if (speechSeqRef.current === seq && pendingSpeechRef.current === text && !voiceRef.current?.speak) {
           onFinishSpeaking();
         }
-      }).catch(() => {
-        if (speechSeqRef.current === seq) startBrowserVoiceFallback();
-      });
-      return;
+      }, 3000);
     }
-
-    // Try lip-synced avatar video first (uses embedded Edge-TTS audio for 100% lip-sync).
-    // If cached/fast (<1.5s), play the video unmuted; otherwise start browser TTS immediately
-    // while allowing the backend to finish caching the clip for replay.
-    const apiBase = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) || 'http://localhost:8000';
-    let settled = false;
-
-    const avatarPromise = fetch(`${apiBase}/api/avatar/speak`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: text.trim().slice(0, 450),
-        persona_image_url: sadPersona.posterUrl,
-        voice_gender: sadPersona.body,
-        track_id: trackId,
-      }),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => (data?.success && data?.video_url
-        ? (data.video_url.startsWith('http') ? data.video_url : `${apiBase}${data.video_url}`)
-        : null))
-      .catch(() => null);
-
-    const fastTimeout = new Promise((resolve) => setTimeout(() => resolve('__TIMEOUT__'), 1500));
-
-    Promise.race([avatarPromise, fastTimeout]).then((result) => {
-      if (settled || speechSeqRef.current !== seq) return;
-      settled = true;
-      if (result && result !== '__TIMEOUT__') {
-        setActiveAvatarVideoUrl(result);
-      } else {
-        startBrowserVoiceFallback();
-      }
-    });
-  }, [playbackSpeed, isHeyGenStreaming, toggleMicHardware, trackId]);
+  }, [playbackSpeed, persona.gender, personality, micEnabled]);
   speakQuestionRef.current = speakQuestion;
 
-  // Render question cleanly without yellow sentence highlighting while speaking
-  const renderTeleprompterQuestion = (questionText) => {
-    let qStr = questionText;
-    if (qStr && typeof qStr === 'object') {
-      qStr = qStr.question || qStr.text || qStr.title || qStr.prompt || '';
-    }
-    if (!qStr || typeof qStr !== 'string' || !qStr.trim()) {
-      return 'Please introduce yourself and explain your academic background and key technical strengths.';
-    }
-    return qStr;
-  };
+  // Helper to deliver a new question and record it in history
+  const deliverQuestion = useCallback((nextText, nextNum, meta = {}) => {
+    awaitingBackendQRef.current = false;
+    clearTimeout(backendTimeoutRef.current);
+    const cleanQ = (nextText || '').trim();
+    if (!cleanQ) return;
 
- // WebSocket hook — uses cleanupRef so _cleanupAndEnd can be defined after this hook
- const { sendAnswer, sendTelemetry, endInterview: sendEndWs } = useInterviewSocket({
- sessionId,
- onQuestion: (text, qNum) => {
- if (text === '...') { setAiStatus('thinking'); return; }
- // If the local AIQuestionEngine is actively driving question progression,
- // prevent backend WebSocket echo from repeating the question and wiping candidate speech
- if (aiEngineRef.current && currentQ) {
- return;
- }
- setCurrentQ(text || '');
- if (qNum) setQuestionNum(qNum);
- if (addTranscriptLine) addTranscriptLine({ role: 'ai', text });
- speakQuestion(text);
- },
- onEval: (rubric) => useInterviewStore.getState().setLastRubric?.(rubric),
- onReport: (report) => {
- useInterviewStore.getState().setReport?.(report);
- cleanupRef.current?.();
- },
- onAdaptation: () => {},
- onStressUpdate: (score) => {
- setLocalStressIdx(score || 0);
- setStressIndex?.(score);
- },
- });
+    setQuestionHistory((prev) => [
+      ...prev,
+      { num: nextNum, text: cleanQ, stage: stages[Math.min(nextNum - 1, stages.length - 1)] || 'Interview', type: meta.questionType || 'standard' },
+    ]);
+    setQuestionNum(nextNum);
+    setCurrentQ(cleanQ);
+    setQuestionMeta({
+      questionType: meta.questionType || 'standard',
+      prepSeconds: meta.prepSeconds || 0,
+      responseSeconds: meta.responseSeconds || 0,
+      difficultyLevel: meta.difficultyLevel || config?.difficulty || 'Intermediate',
+    });
+    if (addTranscriptLine) addTranscriptLine({ role: 'ai', text: cleanQ });
+    speakQuestion(cleanQ, meta);
+  }, [stages, config?.difficulty, addTranscriptLine, speakQuestion]);
 
-  // Master timer & candidate response timer (Paused when Calm Corner Focus Reset is active)
+  // WebSocket Connection to Backend AI Engine
+  const { status: wsStatus, sendAnswer, sendTelemetry, endInterview: sendEndWs } = useInterviewSocket({
+    sessionId,
+    onEvaluating: () => {
+      setAiStatus('evaluating');
+    },
+    onThinking: () => {
+      setAiStatus('thinking');
+    },
+    onQuestion: (text, qNum, meta) => {
+      if (text === '...') {
+        setAiStatus('thinking');
+        return;
+      }
+      if (!awaitingBackendQRef.current && qNum == null) return;
+      const nextNum = qNum || (questionNum + 1);
+      deliverQuestion(text, nextNum, meta || {});
+    },
+    onEval: (rubric) => {
+      useInterviewStore.getState().setLastRubric?.(rubric);
+    },
+    onReport: (report) => {
+      useInterviewStore.getState().setReport?.(report);
+      cleanupRef.current?.();
+    },
+    onAdaptation: () => {},
+    onStressUpdate: (score) => {
+      setLocalStressIdx(score || 0);
+      setStressIndex?.(score);
+    },
+  });
+
+  // Master elapsed timer & response timer
   useEffect(() => {
-    if (!tickTimer || isCalmModalActive) return;
+    if (!tickTimer || isPaused) return;
     const t = setInterval(tickTimer, 1000);
     return () => clearInterval(t);
-  }, [tickTimer, isCalmModalActive]);
+  }, [tickTimer, isPaused]);
 
   useEffect(() => {
-    let rt;
-    if (aiStatus === 'listening' && !isCalmModalActive) {
-      rt = setInterval(() => setResponseTimer(s => s + 1), 1000);
+    if (aiStatus === 'listening' && !isPaused) {
+      const rt = setInterval(() => setResponseTimer((s) => s + 1), 1000);
+      return () => clearInterval(rt);
     }
-    return () => clearInterval(rt);
-  }, [aiStatus, isCalmModalActive]);
+  }, [aiStatus, isPaused]);
 
-  // Pause voice listening when Calm Corner Focus Reset is active
-  useEffect(() => {
-    if (isCalmModalActive) {
-      try { voiceRef.current?.stopListening(); } catch (_) {}
-    } else if (aiStatus === 'listening') {
-      try { voiceRef.current?.startListening(); } catch (_) {}
-    }
-  }, [isCalmModalActive, aiStatus]);
-
- // Safety auto-recovery: if AI stays in 'thinking' for > 7s, auto-advance with next question
- useEffect(() => {
- let timeout;
- if (aiStatus === 'thinking') {
- timeout = setTimeout(() => {
- console.warn('[InterviewRoom] AI analysis timeout (7s) reached — auto-recovering next question');
- let nextQ = '';
- if (aiEngineRef.current) {
- nextQ = aiEngineRef.current.generateFollowUp(userAnswerText || 'Thank you for that response.');
- } else {
- const engine = new AIQuestionEngine(config || {});
- aiEngineRef.current = engine;
- nextQ = engine.getNextQuestion();
- }
- setQuestionNum(n => n + 1);
- setCurrentQ(nextQ);
- if (addTranscriptLine) addTranscriptLine({ role: 'ai', text: nextQ });
- speakQuestion(nextQ);
- }, 7000);
- }
- return () => clearTimeout(timeout);
- }, [aiStatus, userAnswerText, trackId, addTranscriptLine, speakQuestion, config, questionNum]);
-
-  // Voice Engine setup (initialized cleanly without stream or callback recreation)
+  // VoiceEngine initialization
   useEffect(() => {
     try {
       const langMap = {
-        'English': 'en-US',
-        'Hindi': 'hi-IN',
-        'Tamil': 'ta-IN',
-        'Telugu': 'te-IN',
-        'Malayalam': 'ml-IN',
+        English: 'en-US',
+        Hindi: 'hi-IN',
+        Tamil: 'ta-IN',
+        Telugu: 'te-IN',
+        Malayalam: 'ml-IN',
       };
       const chosenLang = langMap[config?.language] || 'en-US';
 
@@ -692,15 +522,12 @@ export default function InterviewRoom() {
         mediaStream: streamRef.current || sharedStream || stream,
         onTranscript: ({ fullText, finalText, interimText: it }) => {
           const mainText = (fullText || finalText || '').trim();
-          if (mainText) {
-            setUserAnswerText(mainText);
-          }
+          if (mainText) setUserAnswerText(mainText);
           setInterimText(it || '');
         },
       });
       voiceRef.current = ve;
 
-      // If an initial question was queued before voice engine mounted, speak it now
       if (pendingSpeechRef.current) {
         const pending = pendingSpeechRef.current;
         pendingSpeechRef.current = null;
@@ -709,1499 +536,1272 @@ export default function InterviewRoom() {
     } catch (e) {
       console.warn('[InterviewRoom] VoiceEngine init error:', e);
     }
-
     return () => {
       try { voiceRef.current?.destroy(); } catch (_) {}
     };
   }, [config?.language]);
 
-  // Pass active media stream dynamically without re-instantiating speech synthesis engine
   useEffect(() => {
     if (stream && voiceRef.current) {
       voiceRef.current.mediaStream = stream;
     }
   }, [stream]);
 
-  // Global user interaction unblocker for browser autoplay audio policy (one-time only)
+  // Autoplay audio unblocker
   useEffect(() => {
-    let unlocked = false;
-    const handleUserInteraction = () => {
-      if (unlocked) return;
-      unlocked = true;
+    const handleUnlock = () => {
       voiceRef.current?.unlockAudio?.();
-      if (typeof window !== 'undefined' && window.speechSynthesis?.paused) {
-        window.speechSynthesis.resume();
-      }
     };
-    window.addEventListener('click', handleUserInteraction, { passive: true, once: true });
-    window.addEventListener('keydown', handleUserInteraction, { passive: true, once: true });
+    window.addEventListener('click', handleUnlock, { passive: true, once: true });
+    window.addEventListener('keydown', handleUnlock, { passive: true, once: true });
     return () => {
-      window.removeEventListener('click', handleUserInteraction);
-      window.removeEventListener('keydown', handleUserInteraction);
+      window.removeEventListener('click', handleUnlock);
+      window.removeEventListener('keydown', handleUnlock);
     };
   }, []);
 
-  // Skip to next question immediately
-  const handleSkipQuestion = useCallback(() => {
-    if (aiStatus === 'thinking') return;
-    try { voiceRef.current?.stopListening(); } catch (_) {}
-    setAiStatus('thinking');
-    setTimeout(() => {
-      if (!aiEngineRef.current) {
-        aiEngineRef.current = new AIQuestionEngine(config || {});
-      }
-      const nextQ = aiEngineRef.current.getNextQuestion(stressIndex || 0);
-      setQuestionNum(n => n + 1);
-      setCurrentQ(nextQ);
-      if (addTranscriptLine) addTranscriptLine({ role: 'ai', text: nextQ });
-      speakQuestion(nextQ);
-    }, 600);
-    setUserAnswerText('');
-    setInterimText('');
-    setSubmitWarning('');
-  }, [aiStatus, stressIndex, config, addTranscriptLine, speakQuestion]);
+  // Initialize session & first question once on mount
+  const sessionInitializedRef = useRef(false);
+  useEffect(() => {
+    if (sessionInitializedRef.current) return;
+    sessionInitializedRef.current = true;
 
-  // Handle user answer submission (Voice-first)
+    const initialQ = currentQ || 'Please tell me about yourself and your background for this role.';
+    setQuestionHistory([{ num: 1, text: initialQ, stage: stages[0] || 'Introduction', type: 'standard' }]);
+    if (addTranscriptLine) addTranscriptLine({ role: 'ai', text: initialQ });
+    speakQuestion(initialQ);
+
+    startInterviewSession(config || {})
+      .then((sess) => {
+        if (sess && sess.session_id) {
+          setSessionId(sess.session_id);
+          setBackendUp(true);
+        }
+      })
+      .catch(() => setBackendUp(false));
+  }, []);
+
+  // Request microphone & optional camera
+  useEffect(() => {
+    if (sharedStream && sharedStream.active) {
+      streamRef.current = sharedStream;
+      setStream(sharedStream);
+      setMicPermissionError('');
+      return;
+    }
+    navigator.mediaDevices?.getUserMedia({ video: true, audio: true })
+      .then((s) => {
+        streamRef.current = s;
+        setStream(s);
+        setMicPermissionError('');
+        useInterviewStore.getState().setMediaStream?.(s);
+      })
+      .catch(() => {
+        // Retry audio-only if camera is unavailable or denied
+        navigator.mediaDevices?.getUserMedia({ audio: true })
+          .then((audioOnly) => {
+            streamRef.current = audioOnly;
+            setStream(audioOnly);
+            setCamEnabled(false);
+            setMicPermissionError('');
+            useInterviewStore.getState().setMediaStream?.(audioOnly);
+          })
+          .catch((err) => {
+            setMicEnabled(false);
+            setCamEnabled(false);
+            setMicPermissionError(
+              err?.name === 'NotAllowedError'
+                ? 'Microphone permission was denied. Allow mic access in your browser address bar or type your answer below.'
+                : 'No microphone detected. Check your audio device or type your response below.'
+            );
+          });
+      });
+  }, [sharedStream]);
+
+  // AudioAnalyser fallback
+  useEffect(() => {
+    if (stream && !audioRef.current) {
+      try {
+        audioRef.current = new AudioAnalyser(stream, { onMetrics: (m) => setAudioMetrics(m) });
+      } catch (_) {}
+    }
+  }, [stream]);
+
+  // Video ready handler for FaceEngine + VocalIntelligenceEngine
+  const onVideoReady = useCallback((videoEl) => {
+    if (!videoEl || !videoEl.srcObject) return;
+    try {
+      if (audioRef.current) audioRef.current.destroy();
+      audioRef.current = new AudioAnalyser(videoEl.srcObject, { onMetrics: (m) => setAudioMetrics(m) });
+    } catch (_) {}
+
+    try {
+      if (canvasRef.current && !faceRef.current) {
+        const fe = new FaceEngine(videoEl, canvasRef.current, {
+          onTelemetry: (telem) => {
+            setFaceTelemetry(telem);
+            if (telem?.phoneReadingDetected || telem?.phoneObjectVisible) {
+              useInterviewStore.getState().addPhoneIncident?.({
+                reason: telem.phoneAlertReason || 'Phone detected in screen view',
+                timestamp: new Date().toLocaleTimeString(),
+                count: telem.phoneAlerts || 1,
+              });
+            }
+            if (telem?.stressScore > 0 || telem?.phoneReadingDetected || telem?.phoneObjectVisible) {
+              sendTelemetry?.({
+                ...telem,
+                phone_detected: telem?.phoneReadingDetected || false,
+                phone_object_visible: telem?.phoneObjectVisible || false,
+              });
+            }
+          },
+        });
+        if (typeof fe.start === 'function') fe.start();
+        faceRef.current = fe;
+      }
+    } catch (_) {}
+
+    try {
+      if (!vocalRef.current) {
+        const vi = new VocalIntelligenceEngine(videoEl.srcObject, sessionId || 'session_local', {
+          onAnalysis: (analysis) => setVocalAnalysis(analysis),
+        });
+        vi.start();
+        vocalRef.current = vi;
+      }
+    } catch (_) {}
+  }, [sessionId, sendTelemetry]);
+
+  // Submit Answer (Backend WebSocket primary, local AIQuestionEngine fallback)
   const handleUserAnswer = useCallback((overrideText) => {
+    if (aiStatus === 'thinking' || aiStatus === 'evaluating') return;
+
     const liveVoice = voiceRef.current?.getTranscript?.() || '';
     const pendingText = [userAnswerText, interimText, liveVoice].filter(Boolean).join(' ').trim();
     const textToSend = (overrideText !== undefined ? overrideText : (userAnswerText || pendingText || '')).trim();
 
     if (!textToSend || textToSend.split(/\s+/).filter(Boolean).length < 1) {
-      setSubmitWarning('Please speak your response clearly into your microphone, type your answer, or click "Next Question" to proceed.');
+      setSubmitWarning('Please speak your response into the microphone or type your answer before finishing.');
       return;
     }
 
- setSubmitWarning('');
+    setSubmitWarning('');
+    behaviorStatsRef.current.speakingDurationsSec.push(responseTimer);
+    try { voiceRef.current?.stopListening(); } catch (_) {}
+    try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch (_) {}
 
- try {
- voiceRef.current?.stopListening();
- } catch (_) {}
+    if (addTranscriptLine) addTranscriptLine({ role: 'user', text: textToSend });
+    setAiStatus('evaluating');
 
- if (addTranscriptLine) addTranscriptLine({ role: 'user', text: textToSend });
- setAiStatus('thinking');
+    // Update current question in history with user's answer
+    setQuestionHistory((prev) =>
+      prev.map((item) => (item.num === questionNum ? { ...item, userAnswer: textToSend } : item))
+    );
 
- if (backendUp && sessionId) {
- try {
- sendAnswer(currentQ, textToSend, currentCode);
- } catch (e) {
- console.warn('sendAnswer error:', e);
- }
- }
+    setUserAnswerText('');
+    setInterimText('');
 
- setTimeout(() => {
- if (!aiEngineRef.current) {
- aiEngineRef.current = new AIQuestionEngine(config || {});
- }
- const nextQ = aiEngineRef.current.generateFollowUp(textToSend);
- const localEval = aiEngineRef.current.evaluateAnswerQuality(currentQ, textToSend, trackId);
- useInterviewStore.getState().setLastRubric?.(localEval);
+    const runLocalFallback = () => {
+      if (!aiEngineRef.current) aiEngineRef.current = new AIQuestionEngine(config || {});
+      const localEval = aiEngineRef.current.evaluateAnswerQuality(currentQ, textToSend, trackId);
+      useInterviewStore.getState().setLastRubric?.(localEval);
+      setAiStatus('thinking');
 
- setQuestionNum(n => n + 1);
- setCurrentQ(nextQ);
- if (addTranscriptLine) addTranscriptLine({ role: 'ai', text: nextQ });
- speakQuestion(nextQ);
- }, 800);
+      setTimeout(() => {
+        const nextQ = aiEngineRef.current.generateFollowUp(textToSend);
+        const nextNum = questionNum + 1;
+        const isQuick = nextNum % 4 === 3;
+        const qType = textToSend.split(/\s+/).length < 12
+          ? 'clarification'
+          : isQuick
+          ? 'quick_thinking'
+          : 'followup';
+        deliverQuestion(nextQ, nextNum, {
+          questionType: qType,
+          prepSeconds: isQuick ? 15 : 0,
+          responseSeconds: isQuick ? 60 : 0,
+          difficultyLevel: localEval?.overall >= 80 ? 'Advanced' : (config?.difficulty || 'Intermediate'),
+        });
+      }, 650);
+    };
 
- setUserAnswerText('');
- setInterimText('');
- }, [userAnswerText, currentCode, backendUp, sessionId, trackId, currentQ, addTranscriptLine, sendAnswer, speakQuestion, config]);
-
- // Initializing session and first question strictly ONCE on mount
- const sessionInitializedRef = useRef(false);
- useEffect(() => {
-   if (sessionInitializedRef.current) return;
-   sessionInitializedRef.current = true;
-
-   if (!aiEngineRef.current) {
-     aiEngineRef.current = new AIQuestionEngine(config || {});
-   }
-
-   let initialQ = currentQ;
-   if (!initialQ) {
-     initialQ = aiEngineRef.current.getNextQuestion();
-     setCurrentQ(initialQ);
-   }
-
-   if (initialQ) {
-     if (addTranscriptLine) addTranscriptLine({ role: 'ai', text: initialQ });
-     speakQuestion(initialQ);
-   }
-
-   // Optional background backend session sync without blocking UI
-   startInterviewSession(config || {})
-     .then(sess => {
-       if (sess && sess.session_id) {
-         setSessionId(sess.session_id);
-         setBackendUp(true);
-       }
-     })
-     .catch(() => {
-       setBackendUp(false);
-     });
- }, []);
-
- useEffect(() => {
- if (sharedStream && sharedStream.active) {
- streamRef.current = sharedStream;
- setStream(sharedStream);
- } else {
- navigator.mediaDevices?.getUserMedia({ video: true, audio: true })
- .then(s => {
- streamRef.current = s;
- setStream(s);
- useInterviewStore.getState().setMediaStream?.(s);
- })
- .catch(err => console.warn('[InterviewRoom] Camera/Mic access denied:', err));
- }
- }, [sharedStream]);
-
-  // Baseline proctor telemetry so Cognitive Load and Proctor are active immediately on room entrance
-  useEffect(() => {
-    setFaceTelemetry(prev => ({
-      faceDetected: true,
-      blinkRate: 16,
-      headPose: 'forward',
-      eyeContact: 92,
-      stressScore: 22,
-      cognitiveLoad: 'Optimal',
-      primaryEmotion: 'Calm',
-      fearScore: 8,
-      facialStressScore: 12,
-      hrBpm: 72,
-      hrvMs: 48,
-      baselineCalibration: { isCalibrated: false, progress: 0, baseline: { hr: 72, hrv: 45 } },
-      phoneReadingDetected: false,
-      phoneObjectVisible: false,
-      phoneAlerts: 0,
-      phoneAlertReason: '',
-      phoneDistractionScore: 0,
-      ...prev
-    }));
-  }, []);
-
-  // Audio Analyser fallback if video element event was delayed
-  useEffect(() => {
-    if (stream && !audioRef.current) {
+    if (backendUp && sessionId && wsStatus === 'connected') {
+      awaitingBackendQRef.current = true;
       try {
-        const aa = new AudioAnalyser(stream, { onMetrics: (m) => setAudioMetrics(m) });
-        audioRef.current = aa;
-      } catch (_) {}
+        sendAnswer(currentQ, textToSend, currentCode);
+        clearTimeout(backendTimeoutRef.current);
+        backendTimeoutRef.current = setTimeout(() => {
+          if (awaitingBackendQRef.current) {
+            awaitingBackendQRef.current = false;
+            runLocalFallback();
+          }
+        }, 12000);
+      } catch (_) {
+        awaitingBackendQRef.current = false;
+        runLocalFallback();
+      }
+    } else {
+      runLocalFallback();
     }
-  }, [stream]);
+  }, [
+    aiStatus, userAnswerText, interimText, responseTimer, addTranscriptLine,
+    questionNum, backendUp, sessionId, wsStatus, sendAnswer, currentQ,
+    currentCode, config, trackId, deliverQuestion
+  ]);
 
- // Video Ready
- const onVideoReady = useCallback((videoEl) => {
- if (!videoEl || !videoEl.srcObject) return;
- try {
- if (audioRef.current) audioRef.current.destroy();
- const aa = new AudioAnalyser(videoEl.srcObject, { onMetrics: (m) => setAudioMetrics(m) });
- audioRef.current = aa;
- } catch (e) {
- console.warn('AudioAnalyser init error:', e);
- }
+  // Skip to next question
+  const handleSkipQuestion = useCallback(() => {
+    if (aiStatus === 'thinking' || aiStatus === 'evaluating') return;
+    try { voiceRef.current?.stopListening(); } catch (_) {}
+    setAiStatus('thinking');
+    setTimeout(() => {
+      if (!aiEngineRef.current) aiEngineRef.current = new AIQuestionEngine(config || {});
+      const nextQ = aiEngineRef.current.getNextQuestion(stressIndex || 0);
+      deliverQuestion(nextQ, questionNum + 1, { questionType: 'standard' });
+    }, 500);
+    setUserAnswerText('');
+    setInterimText('');
+    setSubmitWarning('');
+  }, [aiStatus, config, stressIndex, questionNum, deliverQuestion]);
 
- try {
- if (canvasRef.current && !faceRef.current) {
- const fe = new FaceEngine(videoEl, canvasRef.current, {
- onTelemetry: (telem) => {
- setFaceTelemetry(telem);
- if (telem?.phoneReadingDetected || telem?.phoneObjectVisible) {
-   useInterviewStore.getState().addPhoneIncident?.({
-     reason: telem.phoneAlertReason || 'Phone detected in screen view',
-     timestamp: new Date().toLocaleTimeString(),
-     count: telem.phoneAlerts || 1,
-   });
- }
- if (telem?.stressScore > 0 || telem?.phoneReadingDetected || telem?.phoneObjectVisible) {
-   sendTelemetry?.({
-     ...telem,
-     phone_detected: telem?.phoneReadingDetected || false,
-     phone_object_visible: telem?.phoneObjectVisible || false,
-     phone_reading_detected: telem?.phoneReadingDetected || false,
-     downward_seconds: telem?.downwardSeconds || 0,
-     phone_alerts: telem?.phoneAlerts || 0,
-     distraction_score: telem?.phoneDistractionScore || 0,
-   });
- }
- }
- });
- if (typeof fe.start === 'function') fe.start();
- faceRef.current = fe;
- }
- } catch (e) {
- console.warn('FaceEngine init error:', e);
- }
-
- try {
- if (!vocalRef.current) {
- const vi = new VocalIntelligenceEngine(videoEl.srcObject, sessionId || 'session_local', {
- onAnalysis: (analysis) => setVocalAnalysis(analysis),
- });
- vi.start();
- vocalRef.current = vi;
- }
- } catch (e) {
- console.warn('VocalIntelligenceEngine init error:', e);
- }
- }, [sessionId, sendTelemetry]);
-
- // Cleanup & End
- const _cleanupAndEnd = useCallback(() => {
- try { voiceRef.current?.destroy(); } catch (_) {}
- try { audioRef.current?.destroy(); } catch (_) {}
- try { faceRef.current?.stop(); } catch (_) {}
- try { vocalRef.current?.stop(); } catch (_) {}
- endInterview?.();
- }, [endInterview]);
-
- // Keep cleanupRef in sync so the WS callback (defined earlier) can call it
- useEffect(() => {
- cleanupRef.current = _cleanupAndEnd;
- }, [_cleanupAndEnd]);
-
- // Build a complete evaluation report with question-by-question scoring when local/offline
- const _buildLocalReportAndFinish = useCallback(() => {
- try {
- // 1. Immediately stop all hardware and media tracks first
- try {
- if (stream) {
- stream.getTracks().forEach((t) => t.stop());
- }
- } catch (_) {}
- try { voiceRef.current?.destroy(); } catch (_) {}
- try { audioRef.current?.destroy(); } catch (_) {}
- try { faceRef.current?.stop(); } catch (_) {}
- try { vocalRef.current?.stop(); } catch (_) {}
-
- const stateTranscript = useInterviewStore.getState().transcript || [];
- const pairs = [];
- let curQ = '';
-
- for (const entry of stateTranscript) {
- if (entry.role === 'ai') {
- if (curQ) {
- pairs.push({ q: curQ, a: '(Skipped / No answer provided)' });
- }
- curQ = entry.text;
- } else if (entry.role === 'user' && curQ) {
- pairs.push({ q: curQ, a: entry.text });
- curQ = '';
- }
- }
-
- // Include the active question and any in-progress response if not already recorded
- const alreadyHasCurrentQ = pairs.some((p) => p.q === currentQ);
- if (!alreadyHasCurrentQ && currentQ) {
- pairs.push({
- q: currentQ,
- a: userAnswerText ? userAnswerText.trim() : '(Session ended on this question)',
- });
- }
-
- if (pairs.length === 0) {
- pairs.push({
- q: currentQ || 'Introductory evaluation',
- a: '(Session ended early)',
- });
- }
-
- const questionReviews = pairs.map((pair, idx) => {
- const isUnanswered =
- !pair.a ||
- !pair.a.trim() ||
- pair.a.startsWith('(Session ended') ||
- pair.a.startsWith('(Candidate ended') ||
- pair.a.startsWith('(Interview completed') ||
- pair.a.startsWith('(Skipped');
- let evalRes;
- try {
- evalRes = isUnanswered
- ? {
- overall: 0,
- is_correct: false,
- verdict: 'Unanswered / Ended Early',
- what_was_right: 'Question was presented.',
- what_was_missing: 'No spoken or written response was recorded before ending the interview.',
- feedback: 'Ensure you provide a structured verbal answer for each question.',
- strengths: [],
- improvements: ['Provide a structured verbal answer before moving forward'],
- ideal_answer: aiEngineRef.current?.getBenchmarkModelAnswer?.(pair.q, trackId) || 'Structure the response with key concepts and examples.',
- }
- : (aiEngineRef.current?.evaluateAnswerQuality(pair.q, pair.a, trackId) || {
- overall: 75,
- is_correct: true,
- verdict: 'Evaluated Response',
- what_was_right: 'Direct response provided.',
- what_was_missing: 'Could include more specific domain metrics.',
- feedback: 'Structured answer with good clarity.',
- strengths: ['Direct communication'],
- improvements: ['Include quantifiable metrics'],
- ideal_answer: aiEngineRef.current?.getBenchmarkModelAnswer?.(pair.q, trackId) || 'Structure the response with key concepts and examples.',
- });
- } catch (_) {
- evalRes = { overall: isUnanswered ? 0 : 70, verdict: 'Evaluated', ideal_answer: 'Structure the response with key concepts and examples.' };
- }
-
- return {
- question_number: idx + 1,
- question: pair.q,
- user_answer: pair.a,
- verdict: evalRes.verdict || (evalRes.overall >= 80 ? 'Correct & Strong' : evalRes.overall >= 55 ? 'Partially Correct' : 'Incorrect / Needs Depth'),
- is_correct: evalRes.is_correct ?? (evalRes.overall >= 75 ? true : evalRes.overall >= 55 ? 'partial' : false),
- score: evalRes.overall ?? 0,
- what_was_right: evalRes.what_was_right || 'Direct communication and relevant details provided.',
- what_was_missing: evalRes.what_was_missing || 'Include measurable impact and key results.',
- ideal_answer: evalRes.ideal_answer || aiEngineRef.current?.getBenchmarkModelAnswer?.(pair.q, trackId) || 'A comprehensive answer structures the situation, specifies individual ownership, and highlights measurable results.',
- key_takeaway: evalRes.feedback || 'Strengthen with quantifiable outcomes and ownership metrics.',
- strengths: evalRes.strengths || ['Clear tone'],
- improvements: evalRes.improvements || ['Quantifiable outcomes'],
- emotion: evalRes.emotion || null,
- };
- });
-
- let engineReport = {};
- try {
- if (!aiEngineRef.current) {
- aiEngineRef.current = new AIQuestionEngine(config || {});
- }
- engineReport = aiEngineRef.current.evaluateTrackPerformance({
- questionReviews,
- audioMetrics,
- vocalAnalysis,
- faceTelemetry,
- stressIndex,
- config,
- }) || {};
- } catch (err) {
- console.error('[InterviewRoom] evaluateTrackPerformance error:', err);
- }
-
- const answeredReviews = questionReviews.filter((q) => q.score > 0);
- const rawScore = questionReviews.length > 0
- ? Math.round(questionReviews.reduce((sum, item) => sum + (item.score || 0), 0) / questionReviews.length)
- : 0;
-
- // Technical Content (70%) comes strictly from evaluated question scores (0 for unanswered/skipped)
- const techContentScore = Math.max(0, Math.min(100, Math.round(rawScore)));
- const eyeScore = faceTelemetry.eyeContact != null ? faceTelemetry.eyeContact : 90;
- const calmScore = Math.max(0, Math.min(100, 100 - (stressIndex || 25)));
- const cognitiveScore = Math.max(0, Math.min(100, Math.round(eyeScore * 0.5 + calmScore * 0.5)));
-
- const tabPenalty = tabSwitchCount * 10;
- const phonePenalty = (faceTelemetry.phoneAlerts || 0) * 12;
- const gazePenalty = (faceTelemetry.gazeViolations || 0) * 5;
- const totalPenalty = tabPenalty + phonePenalty + gazePenalty;
-
- const weightedBase = Math.round(techContentScore * 0.70 + cognitiveScore * 0.30);
- const avgScore = rawScore > 0 ? Math.max(0, Math.min(100, weightedBase - totalPenalty)) : 0;
-
- const simpleNextSteps = [];
- if (techContentScore < 70) {
-   simpleNextSteps.push('Brush up on the main concepts for this role and practice explaining each answer with 1 clear example.');
- } else {
-   simpleNextSteps.push('Your technical answers were solid—keep practicing harder follow-up questions to stay sharp.');
- }
- if (cognitiveScore < 70) {
-   simpleNextSteps.push('Pause for 2 seconds before answering, keep your eyes on the screen, and speak at a steady, relaxed pace.');
- } else {
-   simpleNextSteps.push('You stayed calm and focused on camera—keep using that same steady pace in real interviews.');
- }
- if (tabSwitchCount > 0 || (faceTelemetry.phoneAlerts || 0) > 0 || (faceTelemetry.gazeViolations || 0) > 0) {
-   simpleNextSteps.push('Avoid switching tabs, looking off-screen, or checking your phone during the interview so your session stays clean.');
- } else {
-   simpleNextSteps.push('Great focus during the session—no screen or device distractions were detected.');
- }
-
-  const localReport = {
-    ...engineReport,
-    overall_score: avgScore,
-    technical_content_score: techContentScore,
-    cognitive_composure_score: cognitiveScore,
-    technical_weight: 70,
-    cognitive_weight: 30,
-    simple_next_steps: simpleNextSteps,
-    question_audit_score: techContentScore,
-    rubric_avg_score: techContentScore,
-    biometrics_score: cognitiveScore,
-    base_score: weightedBase,
-    code_score: techContentScore,
-    cognitive_penalty: 0,
-    tab_switch_penalty: tabPenalty,
-    phone_penalty: phonePenalty,
-    total_penalties: totalPenalty,
-    tabSwitchViolations: tabSwitchCount,
-    phoneUseCount: faceTelemetry.phoneAlerts || 0,
-    phoneAlertsCount: faceTelemetry.phoneAlerts || 0,
-    phoneIncidentLogs: faceTelemetry.phoneIncidentLogs || [],
-    distractionScore: faceTelemetry.phoneDistractionScore || ((faceTelemetry.phoneAlerts || 0) * 25),
-    integrityVerdict: (faceTelemetry.phoneAlerts || 0) === 0 ? 'CLEAN' : ((faceTelemetry.phoneAlerts || 0) <= 2 ? 'ADVISORY' : 'FLAGGED'),
-    gazeViolationsCount: faceTelemetry.gazeViolations || 0,
-    gazeIncidentLogs: faceTelemetry.gazeIncidentLogs || [],
-    proctoringFlag: (tabSwitchCount > 2 || (faceTelemetry.phoneAlerts || 0) > 0 || (faceTelemetry.gazeViolations || 0) >= 3) ? 'FLAGGED' : 'CLEAN',
-    grade: engineReport.grade || (avgScore >= 92 ? 'A+' : avgScore >= 85 ? 'A' : avgScore >= 78 ? 'B+' : avgScore >= 70 ? 'B' : avgScore >= 60 ? 'C' : 'D'),
-    hire_recommendation: engineReport.hire_recommendation || (avgScore >= 88 ? 'Strong Yes — High Potential' : avgScore >= 75 ? 'Yes — Ready for Next Round' : avgScore >= 50 ? 'Consider — With Focus on Weak Areas' : 'No — Needs Preparation'),
-    skillScores: engineReport.skillScores || {},
-    evaluationMatrix: engineReport.evaluationMatrix || [],
-    technical_score: techContentScore,
-    communication_score: Math.max(0, Math.min(100, (engineReport.communication_score || avgScore) - tabPenalty)),
-    grammar_score: engineReport.grammar_score || 85,
-    confidence_score: engineReport.confidence_score || Math.min(100, Math.max(20, 100 - (stressIndex || 0) - totalPenalty)),
-    stress_score: stressIndex || 30,
-    peak_stress: Math.max(stressIndex || 30, 45),
-    cognitive_load_label: (stressIndex || 0) < 40 ? 'Optimal Flow' : (stressIndex || 0) < 70 ? 'Moderate Load' : 'High Cognitive Overload',
-    eye_contact_score: faceTelemetry.eyeContact || 92,
-    eye_gaze_label: (faceTelemetry.eyeContact || 92) >= 75 ? 'Optimal & Confident' : 'Moderate Gaze',
-    blink_rate_avg: faceTelemetry.blinkRate || 16,
-    head_pose_stability: faceTelemetry.headPose === 'forward' ? 'Stable Forward Focus' : 'Moderate Movement',
-    proctor_flags: tabSwitchCount + (faceTelemetry.phoneAlerts || 0) + (faceTelemetry.gazeViolations || 0),
-    speaking_speed: audioMetrics.wpm > 0 ? `${audioMetrics.wpm} WPM` : '142 WPM (Optimal)',
-    filler_word_count: vocalAnalysis?.fillerCount || 2,
-    silence_duration_sec: 1.8,
-    hr_bpm: 74,
-    hrv_ms: 48,
-    strengths: engineReport.strengths || questionReviews.flatMap((q) => q.strengths || []).slice(0, 4),
-    weak_areas: [
-      ...(engineReport.weak_areas || questionReviews.flatMap((q) => q.improvements || []).slice(0, 3)),
-      ...(tabSwitchCount > 0 ? [`Score deducted due to ${tabSwitchCount} tab switch violation(s)`] : []),
-      ...(faceTelemetry.phoneAlerts > 0 ? [`Score deducted due to ${faceTelemetry.phoneAlerts} phone distraction alert(s)`] : []),
-    ],
-    behavioral_observation: `Candidate completed ${answeredReviews.length} of ${questionReviews.length} question(s) before session conclusion. Recorded ${tabSwitchCount} tab switch(es) and ${faceTelemetry.phoneAlerts || 0} phone distraction(s).`,
-    executive_summary: engineReport.executive_summary || `Candidate achieved an evaluation score of ${avgScore}/100 across ${config?.trackName || 'the interview'} based on ${answeredReviews.length} completed response(s).`,
-    question_reviews: questionReviews,
+  // Answer Recovery: Restart explanation + optional gentle prompt
+  const handleAnswerRecovery = async () => {
+    behaviorStatsRef.current.recoveryUsedCount += 1;
+    setIsRecovering(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/interview/recovery`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: currentQ,
+          partial_answer: userAnswerText,
+          personality,
+          track_id: trackId,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setRecoveryHint(data.prompt || 'Take a breath and structure your answer around one concrete example.');
+      } else {
+        setRecoveryHint('Take a brief moment to reorganize your thoughts. Focus on the core concept, then share one example.');
+      }
+    } catch (_) {
+      setRecoveryHint('Take a brief moment to reorganize your thoughts. Focus on the core concept, then share one example.');
+    } finally {
+      setIsRecovering(false);
+    }
   };
 
-  useInterviewStore.getState().endInterview(localReport);
-} catch (criticalErr) {
-  console.error('Error during _buildLocalReportAndFinish:', criticalErr);
-  useInterviewStore.getState().endInterview({
-    overall_score: 0,
-    grade: 'D',
-    hire_recommendation: 'No — Needs Preparation',
-    technical_score: 0,
-    technical_content_score: 0,
-    communication_score: 0,
-    question_reviews: [{ question: currentQ || 'General Evaluation', score: 0, verdict: 'Unanswered / Not Evaluated' }],
-  });
-}
-}, [trackId, currentQ, userAnswerText, stressIndex, faceTelemetry, audioMetrics, vocalAnalysis, config, stream]);
+  // Pause / Resume Interview
+  const togglePause = () => {
+    if (!isPaused) {
+      setIsPaused(true);
+      try { voiceRef.current?.pauseSpeaking?.(); } catch (_) {}
+      try { voiceRef.current?.stopListening?.(); } catch (_) {}
+    } else {
+      setIsPaused(false);
+      if (aiStatus === 'speaking') {
+        try { voiceRef.current?.resumeSpeaking?.(); } catch (_) {}
+      } else if (aiStatus === 'listening' && micEnabled) {
+        try { voiceRef.current?.startListening?.(); } catch (_) {}
+      }
+    }
+  };
 
-// Handle End Interview — instant transition
-const handleEndInterview = useCallback(() => {
-try {
-  if (backendUp && sessionId) {
-    sendEndWs?.();
-  }
-} catch (_) {}
-_buildLocalReportAndFinish();
-}, [backendUp, sessionId, sendEndWs, _buildLocalReportAndFinish]);
+  const toggleMic = () => {
+    const next = !micEnabled;
+    if (stream) {
+      stream.getAudioTracks().forEach((t) => { t.enabled = next; });
+    }
+    setMicEnabled(next);
+    if (!next) {
+      try { voiceRef.current?.stopListening(); } catch (_) {}
+      if (aiStatus === 'listening') setAiStatus('waiting');
+    } else if (aiStatus === 'waiting' && !isPaused) {
+      setAiStatus('listening');
+      try { voiceRef.current?.startListening(); } catch (_) {}
+    }
+  };
 
-const handleExit = () => {
-try { voiceRef.current?.destroy(); } catch (_) {}
-try { audioRef.current?.destroy(); } catch (_) {}
-try { faceRef.current?.stop(); } catch (_) {}
-try { vocalRef.current?.stop(); } catch (_) {}
-exitInterview?.();
-};
+  const toggleCam = () => {
+    if (stream) {
+      stream.getVideoTracks().forEach((t) => { t.enabled = !camEnabled; });
+      setCamEnabled(!camEnabled);
+    }
+  };
 
-const toggleMic = () => {
-if (stream) {
-  stream.getAudioTracks().forEach(t => { t.enabled = !micEnabled; });
-  setMicEnabled(!micEnabled);
-}
-};
+  const replayQuestion = (qText = currentQ) => {
+    if (qText) speakQuestion(qText);
+  };
 
-const toggleCam = () => {
-if (stream) {
-  stream.getVideoTracks().forEach(t => { t.enabled = !camEnabled; });
-  setCamEnabled(!camEnabled);
-}
-};
+  // Cleanup & Local Report Builder
+  const _cleanupAndEnd = useCallback(() => {
+    clearTimeout(backendTimeoutRef.current);
+    clearTimeout(safetyTimerRef.current);
+    try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch (_) {}
+    try { voiceRef.current?.destroy(); } catch (_) {}
+    try { audioRef.current?.destroy(); } catch (_) {}
+    try { faceRef.current?.stop(); } catch (_) {}
+    try { vocalRef.current?.stop(); } catch (_) {}
+    endInterview?.();
+  }, [endInterview]);
 
-const replayQuestion = () => {
-  if (currentQ) {
-    speakingQRef.current = '';
-    speakQuestion(currentQ);
-  }
-};
+  useEffect(() => {
+    cleanupRef.current = _cleanupAndEnd;
+  }, [_cleanupAndEnd]);
 
-// Stepper active index (0 to stages.length - 1)
-const activeStageIdx = Math.min(Math.max(0, questionNum - 1), (stages?.length || 1) - 1);
+  const _buildLocalReportAndFinish = useCallback(() => {
+    try {
+      try { stream?.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      try { voiceRef.current?.destroy(); } catch (_) {}
+      try { audioRef.current?.destroy(); } catch (_) {}
+      try { faceRef.current?.stop(); } catch (_) {}
+      try { vocalRef.current?.stop(); } catch (_) {}
+      try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch (_) {}
 
-const formatTimer = (s) => {
-const total = Number(s) || 0;
-const mins = Math.floor(total / 60);
-const secs = total % 60;
-return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-};
+      const stateTranscript = useInterviewStore.getState().transcript || [];
+      const pairs = [];
+      let curQ = '';
+      for (const entry of stateTranscript) {
+        if (entry.role === 'ai') {
+          if (curQ) pairs.push({ q: curQ, a: '(Skipped / No answer provided)' });
+          curQ = entry.text;
+        } else if (entry.role === 'user' && curQ) {
+          pairs.push({ q: curQ, a: entry.text });
+          curQ = '';
+        }
+      }
+      if (curQ && !pairs.some((p) => p.q === curQ)) {
+        pairs.push({ q: curQ, a: userAnswerText ? userAnswerText.trim() : '(Session ended on this question)' });
+      }
+      if (pairs.length === 0) {
+        pairs.push({ q: currentQ || 'Introductory evaluation', a: '(Session ended early)' });
+      }
 
-return (
-<div style={{
-  display: 'flex', flexDirection: 'column', height: 'calc(100vh - 108px)', minHeight: '520px',
-  background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)', fontFamily: 'var(--font-body)', overflow: 'hidden',
-}}>
+      const questionReviews = pairs.map((pair, idx) => {
+        const isUnanswered = !pair.a || !pair.a.trim() || pair.a.startsWith('(Session ended') || pair.a.startsWith('(Skipped');
+        let evalRes;
+        try {
+          evalRes = isUnanswered
+            ? {
+                overall: 0,
+                is_correct: false,
+                verdict: 'Unanswered / Ended Early',
+                what_was_right: 'Question was presented.',
+                what_was_missing: 'No response was recorded before ending.',
+                feedback: 'Provide a structured verbal response for each question.',
+                strengths: [],
+                improvements: ['Provide a structured answer before moving forward'],
+                ideal_answer: aiEngineRef.current?.getBenchmarkModelAnswer?.(pair.q, trackId) || 'Structure your answer with key concepts and a concrete example.',
+              }
+            : (aiEngineRef.current?.evaluateAnswerQuality(pair.q, pair.a, trackId) || { overall: 75, verdict: 'Evaluated Response' });
+        } catch (_) {
+          evalRes = { overall: isUnanswered ? 0 : 72, verdict: 'Evaluated' };
+        }
+        return {
+          question_number: idx + 1,
+          question: pair.q,
+          user_answer: pair.a,
+          verdict: evalRes.verdict || (evalRes.overall >= 80 ? 'Strong & Clear' : evalRes.overall >= 55 ? 'Partially Complete' : 'Needs Depth'),
+          is_correct: evalRes.is_correct ?? (evalRes.overall >= 75 ? true : evalRes.overall >= 55 ? 'partial' : false),
+          score: evalRes.overall ?? 0,
+          what_was_right: evalRes.what_was_right || 'Clear communication.',
+          what_was_missing: evalRes.what_was_missing || 'Could include more specific metrics or examples.',
+          ideal_answer: evalRes.ideal_answer || aiEngineRef.current?.getBenchmarkModelAnswer?.(pair.q, trackId) || 'Structure the response clearly with ownership and measurable outcomes.',
+          key_takeaway: evalRes.feedback || 'Keep refining clarity and depth.',
+          strengths: evalRes.strengths || ['Clear communication'],
+          improvements: evalRes.improvements || ['Include concrete examples'],
+        };
+      });
 
-  {/* ── 1. TOP HEADER: Stepper & Controls ─────────────────────────────── */}
-  <div style={{
-    background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)', borderBottom: `1px solid ${BORDER}`,
-    padding: '12px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-    flexShrink: 0, height: '64px', backdropFilter: 'blur(20px)'
-  }}>
-    {/* Left: Track title */}
-    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-      <span style={{
-        fontSize: '11px', fontWeight: 800, padding: '4px 10px', borderRadius: '6px',
-        backgroundColor: 'var(--btn-sage)', color: '#F7F3EE', textTransform: 'uppercase', letterSpacing: '0.6px',
-        fontFamily: 'var(--font-body)'
-      }}>
-        {String(trackId || 'interview').replace(/_/g, ' ')}
-      </span>
-      <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>
-        {persona?.name || 'AI'} ({persona?.title || 'Interviewer'})
-      </span>
-    </div>
+      let engineReport = {};
+      try {
+        engineReport = aiEngineRef.current?.evaluateTrackPerformance?.({
+          questionReviews, audioMetrics, vocalAnalysis, faceTelemetry, stressIndex, config,
+        }) || {};
+      } catch (_) {}
 
-    {/* Center: Stage Stepper */}
-    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-      {(stages || []).map((stg, i) => {
-        const isDone = i < activeStageIdx;
-        const isActive = i === activeStageIdx;
-        return (
-          <React.Fragment key={stg || i}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-              <div style={{
-                width: '8px', height: '8px', borderRadius: '50%',
-                backgroundColor: isActive ? 'var(--btn-sage)' : isDone ? 'var(--btn-sage)' : BORDER,
-                border: isActive ? `2px solid var(--btn-sage)` : 'none',
-              }} />
-              <span style={{
-                fontSize: '11px', fontWeight: isActive ? 700 : 500,
-                color: isActive ? 'var(--main-heading)' : isDone ? 'var(--main-heading)' : 'var(--text-muted)',
-                fontFamily: 'var(--font-body)'
-              }}>
-                {stg}
-              </span>
-            </div>
-            {i < stages.length - 1 && (
-              <div style={{ width: '16px', height: '1px', backgroundColor: BORDER, margin: '0 2px' }} />
-            )}
-          </React.Fragment>
-        );
-      })}
-    </div>
+      const rawScore = questionReviews.length > 0
+        ? Math.round(questionReviews.reduce((s, q) => s + (q.score || 0), 0) / questionReviews.length)
+        : 0;
+      const techContentScore = Math.max(0, Math.min(100, rawScore));
+      const calmScore = Math.max(0, Math.min(100, 100 - (stressIndex || 25)));
+      const eyeScore = faceTelemetry.eyeContact ?? 90;
+      const cognitiveScore = Math.max(0, Math.min(100, Math.round(eyeScore * 0.5 + calmScore * 0.5)));
+      const totalPenalty = tabSwitchCount * 10 + (faceTelemetry.phoneAlerts || 0) * 12;
+      const avgScore = rawScore > 0 ? Math.max(0, Math.min(100, Math.round(techContentScore * 0.7 + cognitiveScore * 0.3) - totalPenalty)) : 0;
 
-    {/* Right: Master Timer & Exit */}
-    <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-      <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--main-heading)', fontFamily: 'var(--font-code)' }}>
-        {formatTimer(elapsedSeconds)}
-      </span>
-      <button onClick={handleExit} className="btn-secondary-spec" style={{ padding: '6px 14px', fontSize: '12px', borderRadius: '6px' }}>
-        Exit
-      </button>
-      <button onClick={handleEndInterview} className="btn-primary-spec" style={{ padding: '6px 16px', fontSize: '12px', borderRadius: '6px' }}>
-        End
-      </button>
-    </div>
-  </div>
+      const bStats = behaviorStatsRef.current;
+      const avgInitSec = bStats.initiationTimesMs.length
+        ? +(bStats.initiationTimesMs.reduce((a, b) => a + b, 0) / bStats.initiationTimesMs.length / 1000).toFixed(1)
+        : 2.4;
+      const avgSpeakSec = bStats.speakingDurationsSec.length
+        ? Math.round(bStats.speakingDurationsSec.reduce((a, b) => a + b, 0) / bStats.speakingDurationsSec.length)
+        : responseTimer;
 
-  {/* ── 2. MAIN BODY (Left 62%: Full Video Meeting Stage | Right 38%: Question & Transcript) ── */}
-  <div style={{ flex: 1, overflow: 'hidden', display: 'grid', gridTemplateColumns: 'minmax(0, 62%) minmax(340px, 38%)', backgroundColor: BG }}>
+      const localReport = {
+        ...engineReport,
+        overall_score: avgScore,
+        technical_content_score: techContentScore,
+        cognitive_composure_score: cognitiveScore,
+        technical_score: techContentScore,
+        communication_score: Math.max(0, Math.min(100, (engineReport.communication_score || avgScore) - tabSwitchCount * 10)),
+        confidence_score: engineReport.confidence_score || Math.max(20, 100 - (stressIndex || 0)),
+        stress_score: stressIndex || 28,
+        eye_contact_score: eyeScore,
+        speaking_speed: audioMetrics.wpm > 0 ? `${audioMetrics.wpm} WPM` : '138 WPM (Steady)',
+        filler_word_count: vocalAnalysis?.fillerCount || 0,
+        tabSwitchViolations: tabSwitchCount,
+        phoneUseCount: faceTelemetry.phoneAlerts || 0,
+        behavior_metrics: {
+          avg_initiation_sec: avgInitSec,
+          avg_speaking_duration_sec: avgSpeakSec,
+          long_pauses: bStats.longPausesCount,
+          answer_recoveries: bStats.recoveryUsedCount,
+        },
+        strengths: engineReport.strengths || questionReviews.flatMap((q) => q.strengths || []).slice(0, 4),
+        weak_areas: engineReport.weak_areas || questionReviews.flatMap((q) => q.improvements || []).slice(0, 3),
+        question_reviews: questionReviews,
+      };
 
-    {/* ── LEFT PANEL (LARGER): FULL-VIEW INTERVIEWER VIDEO + SMALL INTERVIEWEE CORNER ── */}
+      useInterviewStore.getState().endInterview(localReport);
+    } catch (_) {
+      useInterviewStore.getState().endInterview({ overall_score: 0, question_reviews: [] });
+    }
+  }, [stream, userAnswerText, currentQ, trackId, audioMetrics, vocalAnalysis, faceTelemetry, stressIndex, config, tabSwitchCount, responseTimer]);
+
+  const handleConfirmEnd = () => {
+    setShowEndConfirm(false);
+    try {
+      if (backendUp && sessionId) sendEndWs?.();
+    } catch (_) {}
+    _buildLocalReportAndFinish();
+  };
+
+  const handleExit = () => {
+    clearTimeout(backendTimeoutRef.current);
+    clearTimeout(safetyTimerRef.current);
+    try { voiceRef.current?.destroy(); } catch (_) {}
+    try { audioRef.current?.destroy(); } catch (_) {}
+    try { faceRef.current?.stop(); } catch (_) {}
+    try { vocalRef.current?.stop(); } catch (_) {}
+    exitInterview?.();
+  };
+
+  const formatTimer = (s) => {
+    const total = Number(s) || 0;
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const questionTypeLabel = {
+    standard: 'Core Question',
+    followup: 'Contextual Follow-Up',
+    clarification: 'Clarification Probe',
+    scenario: 'Workplace Scenario',
+    quick_thinking: 'Quick Thinking Round',
+  }[questionMeta.questionType] || 'Core Question';
+
+  return (
     <div style={{
-      margin: '18px 8px 18px 22px',
-      borderRadius: '18px',
-      background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.98) 0%, rgba(246, 240, 234, 0.94) 100%)',
-      border: `1.5px solid ${BORDER}`,
-      boxShadow: 'var(--shadow-3d-card)',
       display: 'flex',
       flexDirection: 'column',
-      overflow: 'hidden',
-      position: 'relative',
+      minHeight: 'calc(100vh - 88px)',
+      background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.98) 0%, rgba(246, 240, 234, 0.95) 100%)',
+      fontFamily: 'var(--font-body)',
     }}>
-      {/* Meeting Top Bar */}
+
+      {/* ── 1. INTERVIEW NAVIGATION BAR ─────────────────────────────────────── */}
       <div style={{
-        padding: '10px 18px',
-        backgroundColor: '#FCF9F6',
+        background: 'rgba(252, 249, 246, 0.95)',
         borderBottom: `1px solid ${BORDER}`,
+        padding: '10px 24px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        flexShrink: 0,
+        flexWrap: 'wrap',
+        gap: '12px',
+        backdropFilter: 'blur(14px)',
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>
-            {persona?.name || 'AI Interviewer'} — {persona?.title || 'Technical Interviewer'}
-          </span>
-        </div>
-        <span style={{
-          fontSize: '11px',
-          fontWeight: 700,
-          padding: '4px 10px',
-          borderRadius: '999px',
-          backgroundColor: aiStatus === 'speaking' ? '#EAECE8' : '#F5EBE6',
-          color: aiStatus === 'speaking' ? 'var(--btn-sage)' : 'var(--main-heading)',
-          border: `1px solid ${BORDER}`,
-        }}>
-          {aiStatus === 'speaking' ? 'Speaking' : aiStatus === 'listening' ? 'Listening' : aiStatus === 'thinking' ? 'Thinking' : 'Connecting'}
-        </span>
-      </div>
-
-      {/* Main Zoom Speaker Stage */}
-      <div style={{ flex: 1, position: 'relative', padding: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0, backgroundColor: '#F5F0EB' }}>
-        {/* Primary Speaker Tile: Realistic Human Interviewer */}
-        <div style={{
-          width: '100%',
-          height: '100%',
-          borderRadius: '14px',
-          overflow: 'hidden',
-          position: 'relative',
-          backgroundColor: '#EAECE8',
-          border: `2px solid ${aiStatus === 'speaking' ? 'var(--btn-sage)' : BORDER}`,
-          boxShadow: aiStatus === 'speaking' ? '0 0 0 3px rgba(82, 98, 87, 0.18)' : '0 2px 10px rgba(0, 0, 0, 0.05)',
-          transition: 'border-color 0.25s ease, box-shadow 0.25s ease',
-        }}>
-          <SadTalkerRealHumanAvatar
-            aiStatus={aiStatus}
-            isEmpathyActive={isEmpathyNudgeActive}
-            spokenText={speakingQRef.current || currentQ}
-            trackId={trackId}
-            videoUrlOverride={activeAvatarVideoUrl}
-            disableAutoFetch={true}
-            playbackSpeed={playbackSpeed}
-            speechEnvelope={speechEnvelope}
-            onVideoSpeechEnd={() => {
-              setActiveAvatarVideoUrl(null);
-              onFinishSpeakingRef.current?.();
-            }}
-            onVideoSpeechError={() => {
-              setActiveAvatarVideoUrl(null);
-              const fallbackText = activeAvatarTextRef.current || currentQ;
-              const sadPersona = SADTALKER_TRACK_PERSONAS[trackId] || SADTALKER_TRACK_PERSONAS.default;
-              if (fallbackText && voiceRef.current?.speak) {
-                voiceRef.current.speak(fallbackText, {
-                  rate: playbackSpeed,
-                  gender: sadPersona.body,
-                  onSentenceChange: (idx) => setActiveSentenceIdx(idx),
-                  onSpeechActivity: (env) => setSpeechEnvelope(env)
-                })
-                  .then(() => onFinishSpeakingRef.current?.())
-                  .catch(() => onFinishSpeakingRef.current?.());
-              } else {
-                onFinishSpeakingRef.current?.();
-              }
-            }}
-            width="100%"
-            height="100%"
-          />
-
-          {/* Interviewer Name Tag (Bottom-Left) */}
-          <div style={{
-            position: 'absolute',
-            bottom: '12px',
-            left: '12px',
-            zIndex: 10,
-            backgroundColor: 'rgba(254, 252, 250, 0.92)',
-            backdropFilter: 'blur(6px)',
-            color: 'var(--main-heading)',
-            padding: '5px 12px',
-            borderRadius: '8px',
-            fontSize: '12px',
-            fontWeight: 700,
-            border: `1px solid ${BORDER}`,
-            boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-          }}>
-            {persona?.name || 'AI Interviewer'}
-          </div>
-        </div>
-
-        {/* Small Interviewee Self-View Tile (Bottom-Right Corner) */}
-        <div style={{
-          position: 'absolute',
-          bottom: '24px',
-          right: '24px',
-          width: '185px',
-          height: '126px',
-          borderRadius: '12px',
-          overflow: 'hidden',
-          backgroundColor: '#EAECE8',
-          border: `2px solid ${BORDER}`,
-          boxShadow: '0 8px 24px rgba(45, 58, 48, 0.18)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 15,
-        }}>
-          {camEnabled ? (
-            <VideoFeed stream={stream} muted onVideoReady={onVideoReady} style={{
-              width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)', display: 'block',
-            }} />
-          ) : (
-            <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-              <p style={{ fontSize: '12px', margin: 0, fontWeight: 700 }}>Camera Off</p>
-            </div>
-          )}
-
-          {/* Hidden FaceMesh Canvas */}
-          <canvas ref={canvasRef} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', transform: 'scaleX(-1)' }} />
-
-          {/* Self Name Tag + Mute Badge */}
-          <div style={{
-            position: 'absolute',
-            bottom: '6px',
-            left: '6px',
-            backgroundColor: 'rgba(254, 252, 250, 0.92)',
-            color: 'var(--main-heading)',
-            border: `1px solid ${BORDER}`,
-            padding: '2px 8px',
-            borderRadius: '6px',
+        {/* Interviewer Identity */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span style={{
             fontSize: '11px',
-            fontWeight: 700,
-          }}>
-            {micEnabled ? 'You' : 'You (Muted)'}
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Meeting Control Bar */}
-      <div style={{
-        padding: '12px 18px',
-        backgroundColor: '#FCF9F6',
-        borderTop: `1px solid ${BORDER}`,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '12px',
-        flexShrink: 0,
-      }}>
-        <button
-          type="button"
-          onClick={toggleMic}
-          className="btn-secondary-spec"
-          style={{
-            padding: '8px 20px',
-            borderRadius: '10px',
-            fontSize: '12.5px',
-            fontWeight: 700,
-            cursor: 'pointer',
-            backgroundColor: micEnabled ? '#EAECE8' : '#F5EBE6',
-            color: micEnabled ? 'var(--main-heading)' : 'var(--accent-terracotta)',
-            border: `1.5px solid ${micEnabled ? BORDER : 'var(--accent-terracotta)'}`,
-          }}
-        >
-          {micEnabled ? 'Mute' : 'Unmute'}
-        </button>
-
-        <button
-          type="button"
-          onClick={toggleCam}
-          className="btn-secondary-spec"
-          style={{
-            padding: '8px 20px',
-            borderRadius: '10px',
-            fontSize: '12.5px',
-            fontWeight: 700,
-            cursor: 'pointer',
-            backgroundColor: camEnabled ? '#EAECE8' : '#F5EBE6',
-            color: camEnabled ? 'var(--main-heading)' : 'var(--accent-terracotta)',
-            border: `1.5px solid ${camEnabled ? BORDER : 'var(--accent-terracotta)'}`,
-          }}
-        >
-          Camera
-        </button>
-
-        <button
-          type="button"
-          onClick={handleEndInterview}
-          className="btn-primary-spec"
-          style={{
-            padding: '8px 22px',
-            borderRadius: '10px',
-            fontSize: '12.5px',
             fontWeight: 800,
-            cursor: 'pointer',
-          }}
-        >
-          End
-        </button>
-      </div>
-    </div>
-
-    {/* ── RIGHT PANEL (SMALLER): QUESTION ASKED + CANDIDATE TRANSCRIPT ── */}
-    <div style={{ overflowY: 'auto', padding: '18px 22px 18px 10px', display: 'flex', flexDirection: 'column', gap: '14px', backgroundColor: BG }}>
-
-      {/* ── QUESTION CARD ── */}
-      <div style={{
-        background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.98) 0%, rgba(246, 240, 234, 0.94) 100%)',
-        border: `1.5px solid ${BORDER}`,
-        borderRadius: '16px',
-        padding: '18px 20px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '12px',
-        boxShadow: 'var(--shadow-3d-card)',
-        position: 'relative',
-        overflow: 'visible',
-        flexShrink: 0,
-        width: '100%',
-        boxSizing: 'border-box'
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{
-              fontSize: '11.5px', fontWeight: 800, color: '#374151',
-              textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'var(--font-body)',
-              backgroundColor: '#F3F4F6', padding: '4px 9px', borderRadius: '7px',
-              border: '1px solid #E5E7EB'
-            }}>
-              QUESTION {String(questionNum || 1).padStart(2, '0')}
-            </span>
-            <span style={{
-              fontSize: '11px', fontWeight: 700,
-              backgroundColor: '#EFF6FF', color: '#1D4ED8', padding: '4px 9px', borderRadius: '7px',
-              border: '1px solid #DBEAFE', textTransform: 'uppercase'
-            }}>
-              {trackId || 'INTERVIEW'}
-            </span>
-            {aiStatus === 'speaking' ? (
-              <span style={{ fontSize: '11px', color: 'var(--btn-sage)', fontWeight: 700 }}>
-                Speaking
-              </span>
-            ) : aiStatus === 'listening' ? (
-              <span style={{ fontSize: '11px', color: '#166534', fontWeight: 700 }}>
-                Listening
-              </span>
-            ) : null}
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={replayQuestion}
-              className="btn-secondary-spec"
-              style={{
-                padding: '5px 12px', fontSize: '11.5px', fontWeight: 700,
-                borderRadius: '8px', cursor: 'pointer'
-              }}
-              title="Hear the AI interviewer speak this question aloud"
-            >
-              Replay
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSkipQuestion}
-              className="btn-secondary-spec"
-              style={{
-                padding: '5px 12px', fontSize: '11.5px', fontWeight: 700,
-                borderRadius: '8px', cursor: 'pointer'
-              }}
-              title="Skip or proceed to the next interview question"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-
-        {/* Full Question Text (No yellow highlight) */}
-        <div style={{
-          fontSize: '1.08rem',
-          fontWeight: 700,
-          color: '#111827',
-          margin: '2px 0 0 0',
-          lineHeight: 1.55,
-          fontFamily: 'var(--font-heading)',
-          whiteSpace: 'pre-wrap',
-          wordBreak: 'break-word',
-          overflowWrap: 'break-word',
-          minHeight: '40px'
-        }}>
-          {renderTeleprompterQuestion(currentQ || 'Please introduce yourself and explain your academic background and key technical strengths.')}
-        </div>
-
-        {/* Speed Selector */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', paddingTop: '2px' }}>
-          <div style={{
-            display: 'inline-flex', alignItems: 'center',
-            backgroundColor: '#FCF9F6', borderRadius: '8px',
-            border: `1px solid ${BORDER}`, padding: '2px 4px', gap: '2px'
+            padding: '4px 10px',
+            borderRadius: '6px',
+            backgroundColor: 'var(--btn-sage)',
+            color: '#F7F3EE',
+            textTransform: 'uppercase',
+            letterSpacing: '0.6px',
           }}>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', paddingLeft: '4px', paddingRight: '2px' }}>
-              Speed:
-            </span>
-            {[0.85, 1.0, 1.15].map((spd) => (
-              <button
-                key={spd}
-                type="button"
-                onClick={() => setPlaybackSpeed(spd)}
-                style={{
-                  background: playbackSpeed === spd ? 'var(--btn-sage)' : 'none',
-                  color: playbackSpeed === spd ? '#FFFFFF' : 'var(--text-muted)',
-                  border: 'none', borderRadius: '6px', padding: '3px 7px',
-                  fontSize: '11px', fontWeight: 700, cursor: 'pointer',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                {spd}x
-              </button>
-            ))}
-          </div>
-
-          {aiStatus === 'speaking' && (
-            <button
-              onClick={forceStartListening}
-              className="btn-secondary-spec"
-              style={{
-                padding: '5px 12px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer',
-                borderRadius: '8px', backgroundColor: '#F5EBE6', border: '1.5px solid #9A6854', color: '#9A6854'
-              }}
-              title="Press Space or click to interrupt interviewer immediately"
-            >
-              Speak
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* ── CANDIDATE TRANSCRIPT & ANSWER INPUT (RIGHT PANEL) ── */}
-      <div style={{
-        background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)',
-        border: `1px solid ${BORDER}`,
-        borderRadius: '16px',
-        padding: '16px 18px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '12px',
-        boxShadow: 'var(--shadow-3d-card)',
-        flex: 1,
-        minHeight: '220px'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-          <span style={{ fontSize: '12px', fontWeight: 800, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-            Your Answer Transcript
+            {String(trackId).replace(/_/g, ' ')}
           </span>
-          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => setIsCalmModalActive(true)}
-              className="btn-secondary-spec"
-              style={{
-                padding: '5px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer',
-                borderRadius: '8px'
-              }}
-              title="Take a calm breathing reset"
-            >
-              Reset
-            </button>
-
-            {userAnswerText && (
-              <button
-                onClick={() => {
-                  setUserAnswerText('');
-                  setInterimText('');
-                  voiceRef.current?.resetTranscript?.();
-                }}
-                className="btn-secondary-spec"
-                style={{
-                  padding: '5px 10px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer',
-                  borderRadius: '6px',
-                }}
-              >
-                Clear
-              </button>
-            )}
-          </div>
+          <span style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>
+            {persona.name} ({persona.title})
+          </span>
         </div>
 
-        {/* Editable Live Speech Transcript Box */}
-        <textarea
-          value={userAnswerText ? (interimText && !userAnswerText.endsWith(interimText) ? `${userAnswerText} ${interimText}` : userAnswerText) : (interimText || '')}
-          onChange={(e) => {
-            setUserAnswerText(e.target.value);
-            setInterimText('');
-          }}
-          placeholder={aiStatus === 'listening' ? "Speak into your microphone... your words will appear here in real time. You can also edit or type directly." : "Waiting for next question..."}
-          rows={6}
-          style={{
-            width: '100%', flex: 1, minHeight: '130px', boxSizing: 'border-box', padding: '12px 14px', borderRadius: '10px',
-            border: `1px solid ${submitWarning ? '#34343A' : BORDER}`, fontSize: '13.5px', lineHeight: 1.55,
-            color: 'var(--main-heading)', backgroundColor: '#FCF9F6', fontFamily: 'var(--font-body)',
-            resize: 'vertical', outline: 'none',
-          }}
-        />
-        {submitWarning && (
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-terracotta)', fontFamily: 'var(--font-body)' }}>
-            {submitWarning}
-          </div>
-        )}
-
-        {/* Action Row */}
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-          {aiStatus === 'speaking' ? (
-            <button
-              onClick={forceStartListening}
-              className="btn-secondary-spec"
-              style={{
-                padding: '7px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer',
-                borderRadius: '8px', border: '1px solid var(--btn-sage)', color: 'var(--btn-sage)', backgroundColor: '#EAECE8'
-              }}
-            >
-              Answer
-            </button>
-          ) : (
-            <button
-              onClick={() => {
-                try { audioRef.current?.resume(); } catch (_) {}
-                try { voiceRef.current?.startListening(); } catch (_) {}
-              }}
-              className="btn-secondary-spec"
-              style={{
-                padding: '7px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer',
-                borderRadius: '8px'
-              }}
-              title="Restart speech recognition"
-            >
-              Listen
-            </button>
-          )}
-
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <button
-              onClick={handleSkipQuestion}
-              disabled={aiStatus === 'thinking'}
-              className="btn-secondary-spec"
-              style={{
-                padding: '7px 14px', fontSize: '12px', fontWeight: 700, cursor: aiStatus === 'thinking' ? 'not-allowed' : 'pointer',
-                borderRadius: '8px'
-              }}
-            >
-              Next
-            </button>
-            <button
-              onClick={() => handleUserAnswer()}
-              disabled={aiStatus === 'thinking'}
-              className="btn-primary-spec"
-              style={{
-                padding: '7px 18px', fontSize: '12.5px', fontWeight: 700, cursor: aiStatus === 'thinking' ? 'not-allowed' : 'pointer',
-                borderRadius: '8px', opacity: aiStatus === 'thinking' ? 0.6 : 1
-              }}
-            >
-              {aiStatus === 'thinking' ? 'Saving' : 'Submit'}
-            </button>
-          </div>
+        {/* Stage Progress Stepper */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          {(stages || []).map((stg, i) => {
+            const isDone = i < activeStageIdx;
+            const isActive = i === activeStageIdx;
+            return (
+              <React.Fragment key={stg || i}>
+                <div style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: isActive ? '3px 9px' : '3px 4px',
+                  borderRadius: '999px',
+                  backgroundColor: isActive ? '#EAECE8' : 'transparent',
+                  border: isActive ? '1px solid var(--btn-sage)' : '1px solid transparent',
+                }}>
+                  <div style={{
+                    width: '7px',
+                    height: '7px',
+                    borderRadius: '50%',
+                    backgroundColor: isActive || isDone ? 'var(--btn-sage)' : BORDER,
+                  }} />
+                  <span style={{
+                    fontSize: '11.5px',
+                    fontWeight: isActive ? 700 : isDone ? 600 : 500,
+                    color: isActive ? 'var(--btn-sage)' : isDone ? 'var(--main-heading)' : 'var(--text-muted)',
+                  }}>
+                    {stg}
+                  </span>
+                </div>
+                {i < stages.length - 1 && (
+                  <div style={{ width: '12px', height: '1px', backgroundColor: isDone ? 'var(--btn-sage)' : BORDER }} />
+                )}
+              </React.Fragment>
+            );
+          })}
         </div>
-      </div>
 
-      {/* Optional Monaco Code Editor if coding track ever lands here */}
-      {isCoding && (
-        <div style={{ border: `1px solid ${BORDER}`, borderRadius: '12px', overflow: 'hidden', minHeight: '260px', background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)' }}>
-          <MonacoEditorPanel
-            language={config?.codingLang || 'javascript'}
-            onCodeChange={(code) => setCurrentCode(code)}
-          />
-        </div>
-      )}
-    </div>
-
-    </div>
-
-    {/* ── Strict Tab Switch / Window Blur Proctoring Modal ── */}
-    {showViolationModal && (
-      <div style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.85)',
-        backdropFilter: 'blur(6px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 9999,
-        padding: '20px',
-      }}>
-        <div style={{
-          background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.96) 0%, rgba(246, 240, 234, 0.92) 100%)',
-          borderRadius: '12px',
-          maxWidth: '500px',
-          width: '100%',
-          padding: '28px 30px',
-          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3)',
-          border: '1px solid #D8D2CE',
-          textAlign: 'center',
-        }}>
-          {/* Header Badge */}
+        {/* Timer & Exit/End */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{
             display: 'inline-flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            width: '56px',
-            height: '56px',
-            borderRadius: '50%',
-            backgroundColor: isTerminated ? '#FEF2F2' : '#FFFBEB',
-            border: `2px solid ${isTerminated ? '#FECDD3' : '#FDE68A'}`,
-            fontSize: '14px',
-            fontWeight: 800,
-            color: isTerminated ? '#991B1B' : '#92400E',
-            marginBottom: '16px',
-          }}>
-            {isTerminated ? 'STOP' : 'WARN'}
-          </div>
-
-          <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#34343A', margin: '0 0 8px 0' }}>
-            {isTerminated ? 'Assessment Terminated: Tab Violations Exceeded' : 'Security Warning: Tab Switch Detected'}
-          </h3>
-
-          <div style={{
-            display: 'inline-block',
-            padding: '4px 12px',
-            borderRadius: '6px',
-            fontSize: '12px',
+            gap: '6px',
+            padding: '5px 10px',
+            borderRadius: '8px',
+            backgroundColor: '#FCF9F6',
+            border: `1px solid ${BORDER}`,
+            fontSize: '13px',
             fontWeight: 700,
-            backgroundColor: isTerminated ? '#DC2626' : '#D97706',
-            color: '#FFFFFF',
-            marginBottom: '16px',
+            color: 'var(--main-heading)',
+            fontFamily: 'var(--font-code)',
           }}>
-            Violation {Math.min(tabSwitchCount, 3)} of 3
+            <Clock size={13} color="var(--btn-sage)" />
+            {formatTimer(elapsedSeconds)}
+          </div>
+          <button
+            type="button"
+            onClick={handleExit}
+            className="btn-secondary-spec"
+            style={{ padding: '6px 13px', fontSize: '12px', borderRadius: '8px', cursor: 'pointer' }}
+          >
+            Exit Interview
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowEndConfirm(true)}
+            className="btn-primary-spec"
+            style={{ padding: '6px 15px', fontSize: '12px', borderRadius: '8px', cursor: 'pointer' }}
+          >
+            End Interview
+          </button>
+        </div>
+      </div>
+
+      {/* ── 2. MAIN WORKSPACE (Responsive Grid) ─────────────────────────────── */}
+      <div style={{
+        flex: 1,
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+        gap: '20px',
+        padding: '20px 24px 68px 24px',
+        alignItems: 'stretch',
+      }}>
+
+        {/* ── LEFT COLUMN: VOICE INTERVIEWER INTERFACE ── */}
+        <div style={{
+          borderRadius: '20px',
+          background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.98) 0%, rgba(246, 240, 234, 0.94) 100%)',
+          border: `1.5px solid ${BORDER}`,
+          boxShadow: 'var(--shadow-3d-card)',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          position: 'relative',
+          minHeight: '480px',
+        }}>
+          {/* Top Audio Status Bar */}
+          <div style={{
+            padding: '12px 18px',
+            backgroundColor: '#FCF9F6',
+            borderBottom: `1px solid ${BORDER}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '8px',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 600 }}>
+              <span style={{
+                width: '8px',
+                height: '8px',
+                borderRadius: '50%',
+                backgroundColor: micEnabled && !micPermissionError ? '#2E7D32' : '#9A6854',
+              }} />
+              <span style={{ color: 'var(--main-heading)' }}>
+                {micPermissionError ? 'Mic Unavailable' : micEnabled ? 'Mic & Speaker Ready' : 'Mic Muted'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowTroubleshoot((v) => !v)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--text-muted)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                  fontSize: '11.5px',
+                }}
+                title="Audio troubleshooting"
+              >
+                <HelpCircle size={13} /> Audio Help
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{
+                fontSize: '11px',
+                fontWeight: 700,
+                padding: '3px 9px',
+                borderRadius: '999px',
+                backgroundColor: '#EAECE8',
+                color: 'var(--btn-sage)',
+                textTransform: 'capitalize',
+              }}>
+                {personality} Mode
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowWebcamPreview((v) => !v)}
+                style={{
+                  background: '#FCF9F6',
+                  border: `1px solid ${BORDER}`,
+                  borderRadius: '8px',
+                  padding: '3px 9px',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  color: 'var(--body-text)',
+                }}
+              >
+                {showWebcamPreview ? 'Hide Self-View' : 'Show Self-View'}
+              </button>
+            </div>
           </div>
 
-          <p style={{ fontSize: '13.5px', color: '#66666B', lineHeight: 1.55, margin: '0 0 18px 0' }}>
-            {isTerminated
-              ? 'You have exceeded the maximum allowed tab switch and defocus violations. Your session has been automatically flagged and locked per examination security guidelines.'
-              : 'Tab switching, window defocusing, and navigating away from the active interview window are strictly prohibited. All window state transitions are recorded in your security audit trail.'}
-          </p>
-
-          {!isTerminated && (
+          {/* Audio Troubleshooting Banner */}
+          {(showTroubleshoot || micPermissionError) && (
             <div style={{
-              padding: '12px 14px',
-              borderRadius: '8px',
-              backgroundColor: '#FCF9F6',
-              border: '1px solid #D8D2CE',
-              fontSize: '12.5px',
-              color: '#89878A',
-              marginBottom: '22px',
-              textAlign: 'left',
+              margin: '10px 16px 0 16px',
+              padding: '10px 14px',
+              borderRadius: '10px',
+              backgroundColor: '#FDF6F2',
+              border: '1px solid #E6C7BA',
+              fontSize: '12px',
+              color: 'var(--main-heading)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: '10px',
             }}>
-              <strong style={{ color: '#34343A' }}>Policy Reminder:</strong> Reaching 3 violations will immediately auto-submit and disqualify your examination. You currently have <strong>{3 - tabSwitchCount}</strong> warning(s) remaining.
+              <div>
+                <strong>Audio Check:</strong> {micPermissionError || 'Ensure your browser has microphone permission, speakers are unmuted, and no other call app is locking your mic. You can also type your answer directly at any time.'}
+              </div>
+              {showTroubleshoot && (
+                <button type="button" onClick={() => setShowTroubleshoot(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
+                  <X size={14} />
+                </button>
+              )}
             </div>
           )}
 
-          <div>
-            {isTerminated ? (
-              <button
-                onClick={_cleanupAndEnd}
-                style={{
-                  width: '100%',
-                  padding: '12px',
-                  backgroundColor: '#66666B',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontSize: '14px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                View Disqualification Report
-              </button>
-            ) : (
-              <button
-                onClick={() => setShowViolationModal(false)}
-                style={{
-                  width: '100%',
-                  padding: '12px',
-                  backgroundColor: '#66666B',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontSize: '14px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                I Understand & Return to Assessment
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    )}
+          {/* Center Circular Voice Visualizer */}
+          <div style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '12px' }}>
+            <CircularVoiceVisualizer
+              personaName={persona.name}
+              personaTitle={persona.title}
+              currentStage={currentStageName}
+              aiStatus={aiStatus}
+              isPaused={isPaused}
+              aiAudioLevel={aiAudioLevel}
+              aiSpectrum={aiSpectrum}
+              userMicLevel={audioMetrics.volume || 0}
+              micEnabled={micEnabled}
+              ttsProvider={ttsProvider}
+            />
 
-    {/* ── 4. TIERED CALM BUBBLE & COGNITIVE ACTION SYSTEM ── */}
-    {isCalmModalActive ? (
-      /* ── TIER 2: MACRO-RESET PAUSE (Shame-Free Cognitive Defusion & Box Breathing) ── */
-      <div className="calm-anchor-modal-overlay">
-        <div className="calm-anchor-modal-card">
-          {/* Header Row */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <span className="calm-pill-terracotta">
-                Tactical Pause • Cognitive Reset
-              </span>
-              <span className="calm-pill-sage">
-                Stress Load: {effectiveCognitiveLoad}%
-              </span>
-            </div>
-
-            {/* Close / Resume Button */}
-            <button
-              onClick={handleReadyResume}
-              className="btn-secondary-spec"
-              style={{
-                width: '34px',
-                height: '34px',
-                padding: 0,
-                borderRadius: '50%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '14px',
-                fontWeight: 800,
-                flexShrink: 0
-              }}
-              title="Resume Interview"
-            >
-              Close
-            </button>
-          </div>
-
-          {/* Shame-Free Cognitive Defusion Notification */}
-          <div className="calm-sub-card" style={{ display: 'flex', flexDirection: 'column', gap: '3px', padding: '8px 12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.88rem', fontWeight: 700, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--btn-sage)', display: 'inline-block', flexShrink: 0 }} />
-              Let's take a tactical pause. The interviewer is organizing feedback.
-            </div>
-            <div style={{ fontSize: '0.76rem', color: 'var(--body-text)', lineHeight: 1.4, fontWeight: 500 }}>
-              Remember: A challenging question is just <em>one data point</em>. Take a brief oxygen reset to structure your thoughts clearly.
-            </div>
-          </div>
-
-          {/* ── 3D Dashboard Fluid Box Breathing Visualizer ── */}
-          <div className="calm-sub-card" style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '10px 14px',
-            position: 'relative'
-          }}>
-            {/* Header: Title */}
-            <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-              <span style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)' }}>
-                Box Breathing Rhythm
-              </span>
-              <span style={{ fontSize: '0.74rem', color: 'var(--body-text)', fontFamily: 'var(--font-body)' }}>
-                • 4-4-4-4 Technique
-              </span>
-            </div>
-
-            {/* Main Interactive Breathing Orb Visualizer (Simple Light Theme) */}
-            <div style={{
-              position: 'relative',
-              width: '100%',
-              height: '116px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '2px 0'
-            }}>
-              {/* Soft Subtle Outer Halo Ring */}
+            {/* Optional Compact Self-View Webcam Tile */}
+            {showWebcamPreview && (
               <div style={{
                 position: 'absolute',
-                width: '110px',
-                height: '110px',
-                borderRadius: '50%',
-                border: `1.5px solid ${breathPhaseIdx === 1 ? 'rgba(154, 104, 84, 0.28)' : 'rgba(82, 98, 87, 0.22)'}`,
-                backgroundColor: breathPhaseIdx === 1 ? 'rgba(154, 104, 84, 0.04)' : 'rgba(82, 98, 87, 0.04)',
-                transform: breathPhaseIdx === 0 || breathPhaseIdx === 1 ? 'scale(1.18)' : 'scale(0.88)',
-                opacity: breathPhaseIdx === 0 || breathPhaseIdx === 1 ? 1 : 0.4,
-                transition: 'transform 3.8s cubic-bezier(0.4, 0, 0.2, 1), opacity 3.8s ease, border-color 1s ease'
-              }} />
-
-              {/* Clean Light-Themed Central Breathing Circle */}
-              <div style={{
-                width: '82px',
-                height: '82px',
-                borderRadius: '50%',
-                background: breathPhaseIdx === 1 
-                  ? 'linear-gradient(135deg, #FCF8F5 0%, #F5EAE4 100%)' 
-                  : 'linear-gradient(135deg, #FAF8F5 0%, #EAEFE8 100%)',
-                border: `2px solid ${breathPhaseIdx === 1 ? 'var(--accent-terracotta)' : 'var(--btn-sage)'}`,
-                boxShadow: breathPhaseIdx === 1
-                  ? '0 4px 16px rgba(154, 104, 84, 0.16), inset 0 1px 2px rgba(255, 255, 255, 0.9)'
-                  : '0 4px 16px rgba(82, 98, 87, 0.14), inset 0 1px 2px rgba(255, 255, 255, 0.9)',
+                bottom: '14px',
+                right: '14px',
+                width: '132px',
+                height: '92px',
+                borderRadius: '12px',
+                overflow: 'hidden',
+                backgroundColor: '#EAECE8',
+                border: `1.5px solid ${BORDER}`,
+                boxShadow: '0 6px 18px rgba(45, 58, 48, 0.14)',
                 display: 'flex',
-                flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                textAlign: 'center',
-                transform: breathPhaseIdx === 0 || breathPhaseIdx === 1 ? 'scale(1.10)' : 'scale(0.92)',
-                transition: 'transform 3.8s cubic-bezier(0.4, 0, 0.2, 1), border-color 1s ease, background 1s ease, box-shadow 1s ease',
-                cursor: 'default',
-                userSelect: 'none'
               }}>
+                {camEnabled ? (
+                  <VideoFeed
+                    stream={stream}
+                    muted
+                    onVideoReady={onVideoReady}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)', display: 'block' }}
+                  />
+                ) : (
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>Camera Off</span>
+                )}
+                <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', transform: 'scaleX(-1)' }} />
+              </div>
+            )}
+          </div>
+
+          {/* Voice Controls Bar */}
+          <div style={{
+            padding: '12px 18px',
+            backgroundColor: '#FCF9F6',
+            borderTop: `1px solid ${BORDER}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexWrap: 'wrap',
+            gap: '8px',
+          }}>
+            <button
+              type="button"
+              onClick={() => replayQuestion(currentQ)}
+              className="btn-secondary-spec"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 13px', borderRadius: '9px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+              title="Replay current question"
+            >
+              <Volume2 size={14} /> Replay
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCaptionsEnabled((c) => !c)}
+              className="btn-secondary-spec"
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 13px',
+                borderRadius: '9px', fontSize: '12px', fontWeight: 700, cursor: 'pointer',
+                backgroundColor: captionsEnabled ? '#EAECE8' : '#FCF9F6',
+              }}
+              title="Toggle question captions"
+            >
+              <Captions size={14} /> {captionsEnabled ? 'Captions On' : 'Captions Off'}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleMic}
+              className="btn-secondary-spec"
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 13px',
+                borderRadius: '9px', fontSize: '12px', fontWeight: 700, cursor: 'pointer',
+                backgroundColor: micEnabled ? '#EAECE8' : '#F5EBE6',
+                color: micEnabled ? 'var(--main-heading)' : 'var(--accent-terracotta)',
+                borderColor: micEnabled ? BORDER : 'var(--accent-terracotta)',
+              }}
+            >
+              {micEnabled ? <Mic size={14} /> : <MicOff size={14} />}
+              {micEnabled ? 'Mic On' : 'Muted'}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleCam}
+              className="btn-secondary-spec"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 13px', borderRadius: '9px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+            >
+              {camEnabled ? <Video size={14} /> : <VideoOff size={14} />}
+              {camEnabled ? 'Cam On' : 'Cam Off'}
+            </button>
+
+            <button
+              type="button"
+              onClick={togglePause}
+              className="btn-secondary-spec"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 13px', borderRadius: '9px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+            >
+              {isPaused ? <Play size={14} /> : <Pause size={14} />}
+              {isPaused ? 'Resume' : 'Pause'}
+            </button>
+          </div>
+        </div>
+
+        {/* ── RIGHT COLUMN: QUESTION CARD & CANDIDATE RESPONSE CARD ── */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+
+          {/* ── QUESTION CARD ── */}
+          <div style={{
+            background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.98) 0%, rgba(246, 240, 234, 0.94) 100%)',
+            border: `1.5px solid ${BORDER}`,
+            borderRadius: '18px',
+            padding: '18px 20px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+            boxShadow: 'var(--shadow-3d-card)',
+          }}>
+            {/* Top Metadata Row */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span style={{
-                  fontSize: '1.05rem',
+                  fontSize: '11.5px',
                   fontWeight: 800,
                   color: 'var(--main-heading)',
-                  fontFamily: 'var(--font-heading)',
-                  lineHeight: 1.1
+                  backgroundColor: '#EAECE8',
+                  padding: '4px 10px',
+                  borderRadius: '7px',
+                  border: `1px solid ${BORDER}`,
+                  letterSpacing: '0.6px',
                 }}>
-                  {BREATH_PHASES[breathPhaseIdx].name}
+                  QUESTION {String(questionNum).padStart(2, '0')} | {String(trackId).toUpperCase()}
                 </span>
                 <span style={{
-                  fontSize: '0.90rem',
+                  fontSize: '11px',
                   fontWeight: 700,
-                  color: breathPhaseIdx === 1 ? 'var(--accent-terracotta)' : 'var(--btn-sage)',
-                  fontFamily: 'var(--font-body)',
-                  marginTop: '1px'
+                  padding: '4px 9px',
+                  borderRadius: '7px',
+                  backgroundColor: questionMeta.questionType === 'quick_thinking' ? '#FDF2EB' : '#FCF9F6',
+                  color: questionMeta.questionType === 'quick_thinking' ? 'var(--accent-terracotta)' : 'var(--btn-sage)',
+                  border: `1px solid ${BORDER}`,
                 }}>
-                  {breathSeconds}s
+                  {questionTypeLabel} • {currentStageName}
                 </span>
+              </div>
+
+              {/* Speed Selector */}
+              <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                backgroundColor: '#FCF9F6',
+                borderRadius: '8px',
+                border: `1px solid ${BORDER}`,
+                padding: '2px 4px',
+                gap: '2px',
+              }}>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', padding: '0 4px' }}>Speed:</span>
+                {[0.85, 1.0, 1.15].map((spd) => (
+                  <button
+                    key={spd}
+                    type="button"
+                    onClick={() => setPlaybackSpeed(spd)}
+                    style={{
+                      background: playbackSpeed === spd ? 'var(--btn-sage)' : 'transparent',
+                      color: playbackSpeed === spd ? '#FFFFFF' : 'var(--text-muted)',
+                      border: 'none',
+                      borderRadius: '6px',
+                      padding: '3px 8px',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {spd}x
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Dynamic Soothing Guidance Hint */}
-            <div style={{
-              textAlign: 'center',
-              fontSize: '0.78rem',
-              fontWeight: 600,
-              color: 'var(--main-heading)',
-              fontFamily: 'var(--font-body)',
-              minHeight: '18px'
-            }}>
-              {BREATH_PHASES[breathPhaseIdx].hint}
+            {/* Quick Thinking Round Countdown Banner */}
+            {(prepCountdown > 0 || quickResponseCountdown > 0) && (
+              <div style={{
+                padding: '8px 12px',
+                borderRadius: '10px',
+                backgroundColor: prepCountdown > 0 ? '#FDF6F2' : '#EAECE8',
+                border: `1px solid ${prepCountdown > 0 ? 'var(--accent-terracotta)' : 'var(--btn-sage)'}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                fontSize: '12.5px',
+                fontWeight: 700,
+                color: 'var(--main-heading)',
+              }}>
+                <span>
+                  {prepCountdown > 0
+                    ? 'Quick Thinking Prep Time — Organize your thoughts'
+                    : 'Quick Thinking Response Window'}
+                </span>
+                <span style={{ fontFamily: 'var(--font-code)', fontSize: '13.5px', color: prepCountdown > 0 ? 'var(--accent-terracotta)' : 'var(--btn-sage)' }}>
+                  {prepCountdown > 0 ? `${prepCountdown}s prep` : `${quickResponseCountdown}s left`}
+                </span>
+              </div>
+            )}
+
+            {/* Question Text (Respects Captions Toggle) */}
+            {captionsEnabled ? (
+              <div style={{
+                fontSize: '1.12rem',
+                fontWeight: 600,
+                color: 'var(--main-heading)',
+                lineHeight: 1.55,
+                fontFamily: 'var(--font-heading)',
+                padding: '4px 0',
+              }}>
+                "{currentQ}"
+              </div>
+            ) : (
+              <div style={{
+                padding: '12px',
+                borderRadius: '10px',
+                backgroundColor: '#FCF9F6',
+                border: `1px dashed ${BORDER}`,
+                fontSize: '13px',
+                color: 'var(--text-muted)',
+                fontStyle: 'italic',
+              }}>
+                Captions are hidden for audio-only practice. Click "Captions On" or "Replay" anytime.
+              </div>
+            )}
+
+            {/* Question Footer Actions */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', paddingTop: '2px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => replayQuestion(currentQ)}
+                  className="btn-secondary-spec"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 12px', fontSize: '11.5px', fontWeight: 700, borderRadius: '8px', cursor: 'pointer' }}
+                >
+                  <RotateCcw size={12} /> Replay Question
+                </button>
+                {questionHistory.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => replayQuestion(questionHistory[questionHistory.length - 2]?.text)}
+                    className="btn-secondary-spec"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '5px 11px', fontSize: '11.5px', fontWeight: 600, borderRadius: '8px', cursor: 'pointer' }}
+                    title="Replay previous question"
+                  >
+                    <ChevronLeft size={12} /> Replay Previous
+                  </button>
+                )}
+              </div>
+
+              {aiStatus === 'speaking' && (
+                <button
+                  type="button"
+                  onClick={forceStartListening}
+                  style={{
+                    padding: '5px 12px',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    borderRadius: '8px',
+                    backgroundColor: '#F5EBE6',
+                    border: '1px solid var(--accent-terracotta)',
+                    color: 'var(--accent-terracotta)',
+                  }}
+                >
+                  Interrupt & Speak (Space)
+                </button>
+              )}
             </div>
-
           </div>
 
-          {/* Soothing Reappraisal Quote */}
-          <div className="calm-quote-card" style={{ padding: '6px 12px' }}>
-            <p style={{
-              margin: 0,
-              fontSize: '0.84rem',
-              fontWeight: 600,
-              color: 'var(--main-heading)',
-              fontStyle: 'italic',
-              lineHeight: 1.4,
-              fontFamily: 'var(--font-heading)'
-            }}>
-              "{CALM_CORNER_QUOTES[calmQuoteIdx]}"
-            </p>
-          </div>
-
-          {/* ── Friendly Ready & Resume Trigger ── */}
-          <div className="calm-sub-card" style={{
+          {/* ── CANDIDATE RESPONSE & LIVE TRANSCRIPTION CARD ── */}
+          <div style={{
+            background: 'linear-gradient(168deg, rgba(254, 252, 250, 0.98) 0%, rgba(246, 240, 234, 0.94) 100%)',
+            border: `1.5px solid ${BORDER}`,
+            borderRadius: '18px',
+            padding: '18px 20px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '6px',
-            padding: '8px 12px',
-            textAlign: 'center',
-            background: 'linear-gradient(145deg, rgba(254, 252, 250, 0.95) 0%, rgba(245, 240, 235, 0.95) 100%)',
-            border: '1px solid rgba(82, 98, 87, 0.25)',
-            boxShadow: '0 4px 14px rgba(82, 98, 87, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9)'
+            gap: '12px',
+            boxShadow: 'var(--shadow-3d-card)',
+            flex: 1,
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
-              <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--btn-sage)', letterSpacing: '0.3px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                Feeling Refreshed? • Tap to Continue
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  color: 'var(--main-heading)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.5px',
+                }}>
+                  Your Response
+                </span>
+                {aiStatus === 'listening' && !isPaused && (
+                  <span style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    backgroundColor: '#E6F0EA',
+                    color: '#2F523B',
+                  }}>
+                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#2E7D32' }} />
+                    Listening • {formatTimer(responseTimer)}
+                  </span>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                <span>{autoSaveStatus}</span>
+                {userAnswerText && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserAnswerText('');
+                      setInterimText('');
+                      voiceRef.current?.resetTranscript?.();
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: 'var(--accent-terracotta)',
+                      fontWeight: 700,
+                      fontSize: '11.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Clear & Restart
+                  </button>
+                )}
+              </div>
             </div>
-            <button
-              onClick={handleReadyResume}
-              className="btn-primary-spec"
+
+            {/* Gentle Answer Recovery Prompt */}
+            {recoveryHint && (
+              <div style={{
+                padding: '10px 12px',
+                borderRadius: '10px',
+                backgroundColor: '#EAECE8',
+                border: '1px solid var(--btn-sage)',
+                fontSize: '12.5px',
+                color: 'var(--main-heading)',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '8px',
+              }}>
+                <Sparkles size={15} color="var(--btn-sage)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div>
+                  <strong>Maya's Gentle Prompt:</strong> {recoveryHint}
+                </div>
+              </div>
+            )}
+
+            {/* Live Transcription Box */}
+            <textarea
+              value={
+                userAnswerText
+                  ? (interimText && !userAnswerText.endsWith(interimText) ? `${userAnswerText} ${interimText}` : userAnswerText)
+                  : (interimText || '')
+              }
+              onChange={(e) => {
+                setUserAnswerText(e.target.value);
+                setInterimText('');
+              }}
+              placeholder={
+                aiStatus === 'listening'
+                  ? 'Listening to your answer... Speak naturally, or edit/type your response here.'
+                  : aiStatus === 'speaking'
+                  ? 'Maya is speaking... Press Space or Finish listening to begin your answer.'
+                  : 'Maya is processing...'
+              }
+              rows={6}
               style={{
                 width: '100%',
-                padding: '11px 16px',
-                fontSize: '0.88rem',
-                fontWeight: 700,
-                color: '#FFFFFF',
-                borderRadius: '10px',
-                justifyContent: 'center',
-                lineHeight: 1.3,
-                background: 'linear-gradient(135deg, #526257 0%, #415046 100%)',
-                boxShadow: 'var(--shadow-3d-btn)',
-                display: 'flex',
-                alignItems: 'center'
+                flex: 1,
+                minHeight: '140px',
+                padding: '12px 14px',
+                borderRadius: '12px',
+                border: `1px solid ${submitWarning ? 'var(--accent-terracotta)' : BORDER}`,
+                fontSize: '14px',
+                lineHeight: 1.6,
+                color: 'var(--main-heading)',
+                backgroundColor: '#FCF9F6',
+                fontFamily: 'var(--font-body)',
+                resize: 'vertical',
+                outline: 'none',
               }}
-              title="Click when you are ready to resume the interview"
-            >
-              <span style={{ color: '#FFFFFF' }}>"I'm feeling calm and ready! Let's tackle the next question."</span>
-            </button>
-            <span style={{ fontSize: '0.70rem', color: 'var(--body-text)', lineHeight: 1.3 }}>
-              Take your time. Whenever you feel centered, tap above to smoothly resume.
-            </span>
+            />
+
+            {submitWarning && (
+              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--accent-terracotta)' }}>
+                {submitWarning}
+              </div>
+            )}
+
+            {/* Candidate Action Row */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={handleAnswerRecovery}
+                  disabled={isRecovering || aiStatus === 'thinking' || aiStatus === 'evaluating'}
+                  className="btn-secondary-spec"
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '5px',
+                    padding: '7px 12px', fontSize: '12px', fontWeight: 600, borderRadius: '9px', cursor: 'pointer',
+                  }}
+                  title="Get a gentle prompt to reorganize your thoughts without revealing the answer"
+                >
+                  <RefreshCw size={13} /> {isRecovering ? 'Thinking...' : 'Reorganize Thoughts'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={togglePause}
+                  className="btn-secondary-spec"
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '5px',
+                    padding: '7px 12px', fontSize: '12px', fontWeight: 600, borderRadius: '9px', cursor: 'pointer',
+                  }}
+                >
+                  {isPaused ? <Play size={13} /> : <Pause size={13} />}
+                  {isPaused ? 'Resume' : 'Pause'}
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  onClick={handleSkipQuestion}
+                  disabled={aiStatus === 'thinking' || aiStatus === 'evaluating'}
+                  className="btn-secondary-spec"
+                  style={{ padding: '8px 14px', fontSize: '12px', fontWeight: 700, borderRadius: '9px', cursor: 'pointer' }}
+                >
+                  Skip
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleUserAnswer()}
+                  disabled={aiStatus === 'thinking' || aiStatus === 'evaluating'}
+                  className="btn-primary-spec"
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: '6px',
+                    padding: '8px 18px', fontSize: '12.5px', fontWeight: 700, borderRadius: '9px',
+                    cursor: (aiStatus === 'thinking' || aiStatus === 'evaluating') ? 'not-allowed' : 'pointer',
+                    opacity: (aiStatus === 'thinking' || aiStatus === 'evaluating') ? 0.65 : 1,
+                  }}
+                >
+                  <CheckCircle2 size={14} />
+                  {aiStatus === 'evaluating' ? 'Evaluating...' : aiStatus === 'thinking' ? 'Thinking...' : 'Finish Answer'}
+                </button>
+              </div>
+            </div>
           </div>
+
+          {/* Optional Monaco Editor for coding tracks */}
+          {isCoding && (
+            <div style={{ border: `1px solid ${BORDER}`, borderRadius: '14px', overflow: 'hidden', minHeight: '240px' }}>
+              <MonacoEditorPanel language={config?.codingLang || 'javascript'} onCodeChange={(code) => setCurrentCode(code)} />
+            </div>
+          )}
         </div>
       </div>
-    ) : (
-      /* ── TIER 1: LIGHT THEME 3D CALM ANCHOR DOCK ── */
-      <div 
-        className="calm-anchor-dock"
-        onClick={() => setIsCalmModalActive(true)}
-        title="Click to take a tactical pause"
-      >
-        {/* 3D Sage Green Concentric Mini Breathing Circle */}
+
+      {/* ── 3. COLLAPSIBLE FLOATING CALM ANCHOR ─────────────────────────────── */}
+      <CalmAnchorFloating
+        isActive={isCalmActive}
+        onToggleActive={() => setIsCalmActive((a) => !a)}
+        breathPhase={BREATH_PHASES[breathPhaseIdx]}
+        breathSeconds={breathSeconds}
+        stressLoad={effectiveCognitiveLoad}
+      />
+
+      {/* ── 4. END INTERVIEW CONFIRMATION MODAL ─────────────────────────────── */}
+      {showEndConfirm && (
         <div style={{
-          position: 'relative',
-          width: '28px',
-          height: '28px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0
+          position: 'fixed', inset: 0, backgroundColor: 'rgba(30, 32, 30, 0.55)',
+          backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9998, padding: '20px',
         }}>
           <div style={{
-            position: 'absolute',
-            inset: 0,
-            borderRadius: '50%',
-            border: '2px solid rgba(82, 98, 87, 0.55)',
-            animation: 'sageLight3dRingExpand 8s infinite ease-in-out'
-          }} />
-          <div style={{
-            width: '15px',
-            height: '15px',
-            borderRadius: '50%',
-            backgroundColor: 'var(--btn-sage)',
-            boxShadow: '0 0 8px rgba(82, 98, 87, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.8)',
-            animation: 'sageLight3dCorePulse 8s infinite ease-in-out'
-          }} />
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0, overflow: 'hidden' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)', whiteSpace: 'nowrap' }}>
-              Calm Anchor
-            </span>
-            <span className="calm-pill-sage" style={{ fontSize: '0.66rem', padding: '1px 7px', fontWeight: 800 }}>
-              {BREATH_PHASES[breathPhaseIdx].name} ({breathSeconds}s)
-            </span>
-          </div>
-          <span style={{
-            fontSize: '0.70rem',
-            color: 'var(--body-text)',
-            fontWeight: 600,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            fontFamily: 'var(--font-body)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px'
+            background: '#FCF9F6', border: `1.5px solid ${BORDER}`, borderRadius: '18px',
+            maxWidth: '420px', width: '100%', padding: '24px', boxShadow: '0 20px 44px rgba(0,0,0,0.2)',
           }}>
-            <span style={{
-              width: '6px',
-              height: '6px',
-              borderRadius: '50%',
-              backgroundColor: effectiveCognitiveLoad >= 50 ? 'var(--accent-terracotta)' : 'var(--btn-sage)',
-              display: 'inline-block',
-              flexShrink: 0
-            }} />
-            {effectiveCognitiveLoad >= 50 ? `Elevated Load (${effectiveCognitiveLoad}%) • Click Reset` : 'Attentional Anchor Active'}
-          </span>
+            <h3 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--main-heading)', fontFamily: 'var(--font-heading)', marginBottom: '8px' }}>
+              End Interview & Generate Report?
+            </h3>
+            <p style={{ fontSize: '13.5px', color: 'var(--body-text)', lineHeight: 1.55, marginBottom: '20px' }}>
+              You have completed {questionHistory.filter((q) => q.userAnswer).length} response(s) so far. Ending now will finalize your transcript and generate your detailed performance analytics.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={() => setShowEndConfirm(false)}
+                className="btn-secondary-spec"
+                style={{ padding: '8px 16px', borderRadius: '9px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Continue Interview
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmEnd}
+                className="btn-primary-spec"
+                style={{ padding: '8px 18px', borderRadius: '9px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Yes, Finish & Evaluate
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-    )}
+      )}
 
-  </div>
+      {/* ── 5. TAB SWITCH PROCTORING MODAL ──────────────────────────────────── */}
+      {showViolationModal && (
+        <div style={{
+          position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.85)',
+          backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px',
+        }}>
+          <div style={{
+            background: '#FCF9F6', borderRadius: '14px', maxWidth: '480px', width: '100%',
+            padding: '26px', border: `1px solid ${BORDER}`, textAlign: 'center',
+          }}>
+            <ShieldAlert size={36} color={isTerminated ? '#991B1B' : '#92400E'} style={{ marginBottom: '12px' }} />
+            <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#34343A', marginBottom: '8px' }}>
+              {isTerminated ? 'Assessment Terminated: Tab Violations Exceeded' : 'Focus Warning: Tab Switch Detected'}
+            </h3>
+            <p style={{ fontSize: '13.5px', color: '#66666B', lineHeight: 1.55, marginBottom: '18px' }}>
+              {isTerminated
+                ? 'Maximum tab switch violations reached. Your session has been concluded.'
+                : `Please stay on the interview tab. Violation ${Math.min(tabSwitchCount, 3)} of 3 recorded.`}
+            </p>
+            <button
+              type="button"
+              onClick={isTerminated ? _buildLocalReportAndFinish : () => setShowViolationModal(false)}
+              className="btn-primary-spec"
+              style={{ width: '100%', padding: '11px', borderRadius: '9px', fontSize: '14px', fontWeight: 700, cursor: 'pointer' }}
+            >
+              {isTerminated ? 'View Report' : 'Return to Interview'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

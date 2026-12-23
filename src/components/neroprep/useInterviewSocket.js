@@ -12,7 +12,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 const WS_BASE  = import.meta.env.VITE_WS_URL || API_BASE.replace(/^http/, 'ws');
 
-export function useInterviewSocket({ sessionId, onQuestion, onEval, onReport, onAdaptation, onStressUpdate }) {
+export function useInterviewSocket({ sessionId, onQuestion, onEval, onEvaluating, onThinking, onReport, onAdaptation, onStressUpdate }) {
   const wsRef         = useRef(null);
   const pingRef       = useRef(null);
   const [status,      setStatus]      = useState('disconnected'); // disconnected | connecting | connected | error
@@ -69,10 +69,19 @@ export function useInterviewSocket({ sessionId, onQuestion, onEval, onReport, on
     switch (msg.type) {
       case 'question':
       case 'followup':
-        onQuestion?.(msg.text, msg.question_num);
+        onQuestion?.(msg.text, msg.question_num, {
+          questionType: msg.question_type || 'standard',
+          prepSeconds: msg.prep_seconds || 0,
+          responseSeconds: msg.response_seconds || 0,
+          difficultyLevel: msg.difficulty_level || 'Intermediate',
+          blueprintMeta: msg.blueprint_meta || null,
+        });
         break;
       case 'eval':
         onEval?.(msg.rubric);
+        break;
+      case 'evaluating':
+        onEvaluating?.(msg.text);
         break;
       case 'report':
         onReport?.(msg.data);
@@ -85,7 +94,11 @@ export function useInterviewSocket({ sessionId, onQuestion, onEval, onReport, on
         if (msg.adaptation) onAdaptation?.(msg.adaptation);
         break;
       case 'thinking':
-        onQuestion?.('...', null); // show typing indicator
+        if (onThinking) {
+          onThinking(msg.text);
+        } else {
+          onQuestion?.('...', null);
+        }
         break;
       case 'pong':
         break; // keep-alive ack
@@ -95,7 +108,7 @@ export function useInterviewSocket({ sessionId, onQuestion, onEval, onReport, on
       default:
         break;
     }
-  }, [onQuestion, onEval, onReport, onAdaptation, onStressUpdate]);
+  }, [onQuestion, onEval, onEvaluating, onThinking, onReport, onAdaptation, onStressUpdate]);
 
   const sendAnswer = useCallback((question, answer, codeSnippet) => {
     _send({

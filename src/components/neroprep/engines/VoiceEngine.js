@@ -26,6 +26,15 @@ export class VoiceEngine {
     this._selectedVoice  = null;
     this._ttsKeepalive   = null;
     this._speechId       = 0;
+    this._ttsAudio       = null;
+    this._ttsAudioUrl    = null;
+    this._ttsAudioCtx    = null;
+    this._ttsAnalyser    = null;
+    this._ttsAnimFrame   = null;
+    this._ttsAbortCtrl   = null;
+    this._ttsCache       = new Map();
+    this._ttsPaused      = false;
+    this.ttsProvider     = 'neural'; // 'neural' | 'browser'
 
     // Buffer for continuous STT
     this._accumulatedFinal = '';
@@ -479,16 +488,10 @@ export class VoiceEngine {
     );
   }
 
-  stopSpeaking() {
-    clearInterval(this._ttsKeepalive);
-    if (this.synthesis) {
-      try { this.synthesis.cancel(); } catch (_) {}
-    }
-    this.isSpeaking = false;
-    this.onStateChange({ type: 'speaking', value: false });
-  }
-
   unlockAudio() {
+    if (this._ttsAudioCtx && this._ttsAudioCtx.state === 'suspended') {
+      try { this._ttsAudioCtx.resume(); } catch (_) {}
+    }
     if (!this.synthesis) return;
     try {
       if (this.synthesis.paused) {
@@ -500,15 +503,238 @@ export class VoiceEngine {
     } catch (_) {}
   }
 
-  async speak(text, { rate = 1.0, pitch = 1.0, gender = 'F', onSentenceChange, onSpeechActivity } = {}) {
-    if (!this.synthesis || !text || this._destroyed) return Promise.resolve();
+  setPlaybackRate(rate) {
+    const clamped = Math.max(0.75, Math.min(1.4, Number(rate) || 1.0));
+    if (this._ttsAudio) {
+      try { this._ttsAudio.playbackRate = clamped; } catch (_) {}
+    }
+  }
 
-    // Increment speechId to unconditionally cancel any previous in-flight speakChain
+  pauseSpeaking() {
+    this._ttsPaused = true;
+    if (this._ttsAudio && !this._ttsAudio.paused) {
+      try { this._ttsAudio.pause(); } catch (_) {}
+    }
+    if (this.synthesis?.speaking) {
+      try { this.synthesis.pause(); } catch (_) {}
+    }
+  }
+
+  resumeSpeaking() {
+    this._ttsPaused = false;
+    if (this._ttsAudio && this._ttsAudio.paused && this._ttsAudio.src) {
+      try { this._ttsAudio.play().catch(() => {}); } catch (_) {}
+    }
+    if (this.synthesis?.paused) {
+      try { this.synthesis.resume(); } catch (_) {}
+    }
+  }
+
+  _stopNeuralAudio() {
+    if (this._ttsAbortCtrl) {
+      try { this._ttsAbortCtrl.abort(); } catch (_) {}
+      this._ttsAbortCtrl = null;
+    }
+    if (this._ttsAnimFrame) {
+      cancelAnimationFrame(this._ttsAnimFrame);
+      this._ttsAnimFrame = null;
+    }
+    if (this._ttsAudio) {
+      try {
+        this._ttsAudio.pause();
+        this._ttsAudio.onended = null;
+        this._ttsAudio.onerror = null;
+        this._ttsAudio.removeAttribute('src');
+        this._ttsAudio.load();
+      } catch (_) {}
+      this._ttsAudio = null;
+    }
+    if (this._ttsAudioUrl) {
+      try { URL.revokeObjectURL(this._ttsAudioUrl); } catch (_) {}
+      this._ttsAudioUrl = null;
+    }
+  }
+
+  async speak(text, { rate = 1.0, pitch = 1.0, gender = 'F', personality = 'professional', onSentenceChange, onSpeechActivity, onAudioLevel } = {}) {
+    if (!text || this._destroyed) return Promise.resolve();
+
     const currentSpeechId = ++this._speechId;
+    this._ttsPaused = false;
+    this._stopNeuralAudio();
+    try {
+      this.synthesis?.cancel();
+    } catch (_) {}
+
+    const cleanText = text
+      .replace(/```[\s\S]*?```/g, 'Code block omitted.')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/[*_#>-]/g, '')
+      .trim();
+
+    if (!cleanText) {
+      onSentenceChange?.(-1, '');
+      onAudioLevel?.(0, null);
+      return Promise.resolve();
+    }
+
+    // Try Backend Neural TTS (/api/interview/tts powered by edge-tts) first
+    try {
+      const cacheKey = `${gender}|${personality}|${cleanText}`;
+      let blob = this._ttsCache.get(cacheKey);
+      if (!blob) {
+        const ctrl = new AbortController();
+        this._ttsAbortCtrl = ctrl;
+        const timeoutId = setTimeout(() => ctrl.abort(), 7500);
+        const res = await fetch(`${API_BASE}/api/interview/tts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: cleanText, gender, rate: 1.0, personality }),
+          signal: ctrl.signal,
+        });
+        clearTimeout(timeoutId);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        blob = await res.blob();
+        if (!blob || blob.size < 256) throw new Error('Empty audio blob');
+        if (this._ttsCache.size >= 20) {
+          const oldestKey = this._ttsCache.keys().next().value;
+          this._ttsCache.delete(oldestKey);
+        }
+        this._ttsCache.set(cacheKey, blob);
+      }
+
+      if (this._destroyed || currentSpeechId !== this._speechId) {
+        return Promise.resolve();
+      }
+
+      this.ttsProvider = 'neural';
+      return await this._playNeuralBlob(blob, {
+        rate,
+        currentSpeechId,
+        cleanText,
+        onSentenceChange,
+        onSpeechActivity,
+        onAudioLevel,
+      });
+    } catch (err) {
+      if (this._destroyed || currentSpeechId !== this._speechId) {
+        return Promise.resolve();
+      }
+      this.ttsProvider = 'browser';
+      console.info('[VoiceEngine] Using browser speechSynthesis fallback:', err.message);
+      return this._speakBrowserFallback(cleanText, {
+        rate,
+        pitch,
+        gender,
+        currentSpeechId,
+        onSentenceChange,
+        onSpeechActivity,
+        onAudioLevel,
+      });
+    }
+  }
+
+  _playNeuralBlob(blob, { rate, currentSpeechId, cleanText, onSentenceChange, onSpeechActivity, onAudioLevel }) {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(blob);
+      this._ttsAudioUrl = url;
+      const audio = new Audio(url);
+      audio.crossOrigin = 'anonymous';
+      audio.playbackRate = Math.max(0.75, Math.min(1.4, Number(rate) || 1.0));
+      this._ttsAudio = audio;
+
+      this.isSpeaking = true;
+      this.onStateChange({ type: 'speaking', value: true });
+      onSentenceChange?.(0, cleanText);
+
+      // Connect Web Audio AnalyserNode for real-time audio-reactive visualizer
+      let analyser = null;
+      let freqData = null;
+      try {
+        if (!this._ttsAudioCtx || this._ttsAudioCtx.state === 'closed') {
+          this._ttsAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this._ttsAudioCtx.state === 'suspended') {
+          this._ttsAudioCtx.resume().catch(() => {});
+        }
+        const source = this._ttsAudioCtx.createMediaElementSource(audio);
+        analyser = this._ttsAudioCtx.createAnalyser();
+        analyser.fftSize = 64;
+        analyser.smoothingTimeConstant = 0.78;
+        source.connect(analyser);
+        analyser.connect(this._ttsAudioCtx.destination);
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+      } catch (_) {
+        analyser = null;
+      }
+
+      const pumpVisualizer = () => {
+        if (this._destroyed || currentSpeechId !== this._speechId || !this.isSpeaking) return;
+        if (analyser && freqData && !audio.paused) {
+          analyser.getByteFrequencyData(freqData);
+          let sum = 0;
+          for (let i = 0; i < freqData.length; i++) sum += freqData[i];
+          const avg = sum / freqData.length;
+          const level = Math.min(100, Math.round((avg / 140) * 100));
+          onAudioLevel?.(level, Array.from(freqData.slice(0, 24)));
+          onSpeechActivity?.({ active: level > 4, openness: Math.min(1, level / 75), word: '' });
+        } else if (audio.paused) {
+          onAudioLevel?.(0, null);
+        }
+        this._ttsAnimFrame = requestAnimationFrame(pumpVisualizer);
+      };
+
+      const finish = () => {
+        if (this._ttsAnimFrame) {
+          cancelAnimationFrame(this._ttsAnimFrame);
+          this._ttsAnimFrame = null;
+        }
+        if (currentSpeechId === this._speechId) {
+          this.isSpeaking = false;
+          this.onStateChange({ type: 'speaking', value: false });
+          onSpeechActivity?.({ active: false, openness: 0, word: '' });
+          onAudioLevel?.(0, null);
+          onSentenceChange?.(-1, '');
+        }
+        this._stopNeuralAudio();
+        resolve();
+      };
+
+      audio.onended = finish;
+      audio.onerror = finish;
+
+      audio.play()
+        .then(() => {
+          if (currentSpeechId !== this._speechId || this._destroyed) {
+            finish();
+            return;
+          }
+          this._ttsAnimFrame = requestAnimationFrame(pumpVisualizer);
+        })
+        .catch(() => {
+          // Autoplay blocked or decode issue — fall back to browser synthesis
+          this._stopNeuralAudio();
+          if (currentSpeechId === this._speechId && !this._destroyed) {
+            this._speakBrowserFallback(cleanText, {
+              rate,
+              pitch: 1.0,
+              gender: 'F',
+              currentSpeechId,
+              onSentenceChange,
+              onSpeechActivity,
+              onAudioLevel,
+            }).then(resolve);
+          } else {
+            resolve();
+          }
+        });
+    });
+  }
+
+  async _speakBrowserFallback(cleanText, { rate = 1.0, pitch = 1.0, gender = 'F', currentSpeechId, onSentenceChange, onSpeechActivity, onAudioLevel } = {}) {
+    if (!this.synthesis || !cleanText || this._destroyed) return Promise.resolve();
 
     await this._ensureVoicesLoaded();
 
-    // In Chrome, flush pending queue and resume if paused
     try {
       this.synthesis.cancel();
       if (this.synthesis.paused) {
@@ -516,25 +742,12 @@ export class VoiceEngine {
       }
     } catch (_) {}
 
-    // Small tick to let browser audio subsystem flush cleanly after cancel
     await new Promise(r => setTimeout(r, 60));
     if (this._destroyed || currentSpeechId !== this._speechId) {
       return Promise.resolve();
     }
 
     return new Promise((resolve) => {
-      const cleanText = text
-        .replace(/```[\s\S]*?```/g, 'Code block omitted.')
-        .replace(/`([^`]+)`/g, '$1')
-        .replace(/[*_#>-]/g, '')
-        .trim();
-
-      if (!cleanText) {
-        if (onSentenceChange) onSentenceChange(-1, '');
-        resolve();
-        return;
-      }
-
       // Sentence boundary chunking: splits on punctuation [.!?] while keeping boundaries
       const rawMatches = cleanText.match(/[^.!?]+[.!?]+|\S[^.!?]+$/g) || [cleanText];
       const sentences = rawMatches.map(s => s.trim()).filter(Boolean);
@@ -561,8 +774,13 @@ export class VoiceEngine {
       this.onStateChange({ type: 'speaking', value: true });
 
       const emitActivity = (payload) => {
-        if (onSpeechActivity && currentSpeechId === this._speechId && !this._destroyed) {
-          try { onSpeechActivity(payload); } catch (_) {}
+        if (currentSpeechId === this._speechId && !this._destroyed) {
+          if (onSpeechActivity) {
+            try { onSpeechActivity(payload); } catch (_) {}
+          }
+          if (onAudioLevel) {
+            try { onAudioLevel(payload.active ? Math.round((payload.openness || 0.4) * 85) : 0, null); } catch (_) {}
+          }
         }
       };
 
@@ -718,7 +936,9 @@ export class VoiceEngine {
 
   stopSpeaking() {
     this._speechId++;
+    this._ttsPaused = false;
     clearInterval(this._ttsKeepalive);
+    this._stopNeuralAudio();
     try {
       this.synthesis?.cancel();
     } catch (_) {}
@@ -734,6 +954,8 @@ export class VoiceEngine {
     clearTimeout(this._restartTimer);
     clearTimeout(this._silenceTimer);
     clearInterval(this._ttsKeepalive);
+    this._stopNeuralAudio();
+    try { this._ttsAudioCtx?.close(); } catch (_) {}
 
     try { this.recognition?.abort(); } catch (_) {}
     try { this.synthesis?.cancel();  } catch (_) {}
